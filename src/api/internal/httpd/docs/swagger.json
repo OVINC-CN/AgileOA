@@ -24984,6 +24984,11 @@
         "userModels.Info": {
             "type": "object",
             "properties": {
+                "can_hide_watermark": {
+                    "description": "CanHideWatermark 表示是否可在当前标签页隐藏水印，学生身份固定为否。",
+                    "type": "boolean",
+                    "example": false
+                },
                 "display_name": {
                     "description": "DisplayName 是界面展示名称。",
                     "type": "string",
@@ -25198,6 +25203,11 @@
         "userModels.Row": {
             "type": "object",
             "properties": {
+                "can_hide_watermark": {
+                    "description": "CanHideWatermark 表示是否可在当前标签页隐藏水印，学生身份固定为否。",
+                    "type": "boolean",
+                    "example": false
+                },
                 "created_at": {
                     "description": "CreatedAt 是账号创建时间，使用 UTC 时间。",
                     "type": "string",

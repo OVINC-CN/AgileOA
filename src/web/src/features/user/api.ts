@@ -20,6 +20,7 @@ export const userSchema = z
     display_name: z.string().min(1),
     email: userEmailSchema,
     is_admin: z.boolean(),
+    can_hide_watermark: z.boolean().default(false),
     password_login_enabled: z.boolean(),
     password_change_required: z.boolean(),
   })
@@ -29,6 +30,7 @@ export const userSchema = z
       (!/^(?=.*[a-z])(?=.*[0-9])[a-z0-9]{16}$/.test(user.workspace_id) ||
         !user.workspace_name ||
         user.is_admin ||
+        user.can_hide_watermark ||
         user.password_login_enabled ||
         user.password_change_required)
     ) {

@@ -116,53 +116,53 @@ export function UserMenu({
               <span className="break-all">{user.username}</span>
             </DropdownMenu.Item>
             {user.is_admin ? (
-              <>
-                <DropdownMenu.Item asChild disabled={busy}>
-                  <Link
-                    to="/system"
-                    onClick={() => {
-                      setOpen(false);
-                    }}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent"
-                  >
-                    <Settings2 className="size-4" aria-hidden="true" />
-                    系统管理
-                  </Link>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  disabled={busy}
-                  aria-busy={watermark.pending}
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    void watermark.run('watermark', async () => {
-                      // 点击时复核缓存与实时身份，账号切换或管理员撤权后拒绝修改。
-                      const cached = client.getQueryData<CurrentUser | null>(currentUserKey);
-                      if (!cached?.is_admin || cached.id !== user.id) {
-                        throw new Error('仅管理员可以设置水印');
-                      }
-                      const current = await client.query(currentUserOptions);
-                      if (!current?.is_admin || current.id !== user.id) {
-                        throw new Error('管理员身份已失效，请重新登录');
-                      }
-                      setWatermarkHidden(current, !hidden);
-                      setOpen(false);
-                    });
+              <DropdownMenu.Item asChild disabled={busy}>
+                <Link
+                  to="/system"
+                  onClick={() => {
+                    setOpen(false);
                   }}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent"
                 >
-                  <LoadingIcon
-                    loading={watermark.pending}
-                    fallback={
-                      hidden ? (
-                        <Eye className="size-4" aria-hidden="true" />
-                      ) : (
-                        <EyeOff className="size-4" aria-hidden="true" />
-                      )
+                  <Settings2 className="size-4" aria-hidden="true" />
+                  系统管理
+                </Link>
+              </DropdownMenu.Item>
+            ) : null}
+            {user.can_hide_watermark ? (
+              <DropdownMenu.Item
+                disabled={busy}
+                aria-busy={watermark.pending}
+                onSelect={(event) => {
+                  event.preventDefault();
+                  void watermark.run('watermark', async () => {
+                    // 点击时复核缓存与实时身份，账号切换或权限撤销后拒绝切换水印。
+                    const cached = client.getQueryData<CurrentUser | null>(currentUserKey);
+                    if (!cached?.can_hide_watermark || cached.id !== user.id) {
+                      throw new Error('没有隐藏水印的权限');
                     }
-                  />
-                  {hidden ? '显示水印' : '隐藏水印'}
-                </DropdownMenu.Item>
-              </>
+                    const current = await client.query(currentUserOptions);
+                    if (!current?.can_hide_watermark || current.id !== user.id) {
+                      throw new Error('没有隐藏水印的权限');
+                    }
+                    setWatermarkHidden(current, !hidden);
+                    setOpen(false);
+                  });
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent"
+              >
+                <LoadingIcon
+                  loading={watermark.pending}
+                  fallback={
+                    hidden ? (
+                      <Eye className="size-4" aria-hidden="true" />
+                    ) : (
+                      <EyeOff className="size-4" aria-hidden="true" />
+                    )
+                  }
+                />
+                {hidden ? '显示水印' : '隐藏水印'}
+              </DropdownMenu.Item>
             ) : null}
             <DropdownMenu.Item
               disabled={busy}

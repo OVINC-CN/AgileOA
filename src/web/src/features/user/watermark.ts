@@ -25,12 +25,12 @@ function subscribe(listener: () => void) {
 
 export function useWatermarkHidden(user: CurrentUser | null | undefined) {
   const owner = useSyncExternalStore(subscribe, hiddenUserID);
-  return user?.is_admin === true && owner === String(user.id);
+  return user?.can_hide_watermark === true && owner === String(user.id);
 }
 
 export function setWatermarkHidden(user: CurrentUser, hidden: boolean) {
-  // 调用方须刷新当前身份，设置时仍检查管理员，防止旧菜单绕过限制。
-  if (!user.is_admin) throw new Error('仅管理员可以设置水印');
+  // 调用方须刷新当前身份，设置时仍检查隐藏权限。
+  if (!user.can_hide_watermark) throw new Error('没有隐藏水印的权限');
   try {
     if (hidden) sessionStorage.setItem(storageKey, String(user.id));
     else sessionStorage.removeItem(storageKey);

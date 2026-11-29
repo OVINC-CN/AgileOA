@@ -49,8 +49,8 @@ export function WatermarkLayout() {
   const hidden = useWatermarkHidden(user);
 
   useLayoutEffect(() => {
-    // 初次读取账号前保留会话存储，退出或撤销管理员身份后清除旧偏好。
-    if (user === null || user?.is_admin === false) clearWatermarkPreference();
+    // 初次读取账号前保留会话存储，退出或失去隐藏权限后清除旧偏好。
+    if (user === null || user?.can_hide_watermark === false) clearWatermarkPreference();
   }, [user]);
 
   useLayoutEffect(() => {

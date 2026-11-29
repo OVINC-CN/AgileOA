@@ -76,6 +76,7 @@ func List(
 				"display_name",
 				"email",
 				"is_admin",
+				"can_hide_watermark",
 				"is_enabled",
 				"created_at",
 				"updated_at",

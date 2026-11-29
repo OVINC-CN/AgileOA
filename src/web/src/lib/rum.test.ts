@@ -64,6 +64,7 @@ describe('前端性能监控配置', () => {
       display_name: '示例账号',
       email: '',
       is_admin: false,
+      can_hide_watermark: false,
       password_login_enabled: false,
       password_change_required: false,
     };

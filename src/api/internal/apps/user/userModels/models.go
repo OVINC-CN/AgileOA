@@ -20,11 +20,13 @@ type User struct {
 	EmailLoginVerified bool `json:"-"`
 	// PasswordChangeRequired 表示账号使用初始密码或管理员重置的临时密码。
 	PasswordChangeRequired bool
-	SessionVersion         uint64 `gorm:"default:1"               json:"-"`
+	SessionVersion         uint64 `gorm:"default:1" json:"-"`
 	IsAdmin                bool
-	IsEnabled              bool
-	CreatedAt              time.Time `gorm:"->;autoCreateTime:false"`
-	UpdatedAt              time.Time `gorm:"->;autoUpdateTime:false"`
+	// CanHideWatermark 表示是否允许隐藏水印，只能由数据库维护。
+	CanHideWatermark bool `gorm:"->"                      json:"-"`
+	IsEnabled        bool
+	CreatedAt        time.Time `gorm:"->;autoCreateTime:false"`
+	UpdatedAt        time.Time `gorm:"->;autoUpdateTime:false"`
 }
 
 // Session 仅持久化随机会话的 SHA-256 摘要，不保存原始 Cookie。
@@ -119,6 +121,8 @@ type Info struct {
 	Email string `json:"email" example:"zhangsan@example.com"`
 	// IsAdmin 仅表示可管理全局账号，不代表拥有租户 action。
 	IsAdmin bool `json:"is_admin" example:"false"`
+	// CanHideWatermark 表示是否可在当前标签页隐藏水印，学生身份固定为否。
+	CanHideWatermark bool `json:"can_hide_watermark" example:"false"`
 	// PasswordLoginEnabled 表示账号是否允许密码登录，学生身份固定为否。
 	PasswordLoginEnabled bool `json:"password_login_enabled" example:"true"`
 	// PasswordChangeRequired 表示网页登录会话完成密码修改后才可访问业务接口。

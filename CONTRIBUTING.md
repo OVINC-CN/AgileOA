@@ -155,6 +155,10 @@ API 侧先在业务事务中保存任务所需状态和操作审计，由 app �
 查询键加入工作空间、业务对象及适用的学生身份；URL 状态通过
 [navigation-tabs.ts](src/web/src/lib/navigation-tabs.ts) 恢复。
 
+`GET /v1/user-info` 返回组织账号的 `can_hide_watermark`，学生身份固定返回 `false`。
+[用户菜单](src/web/src/features/user/user-menu.tsx) 在切换水印显示时重查当前账号，
+[水印布局](src/web/src/components/watermark-layout.tsx) 在权限撤销后清除当前标签页的隐藏偏好。
+
 [useFilterForm](src/web/src/lib/filter-form.ts) 接收当前已提交条件，保存文本草稿，
 通过 `changeFilters` 仅合并本次选项或日期变化。搜索和重置提交完整条件；
 `hasUnappliedChanges` 交给公共筛选面板提示待搜索内容。学生页面在更多筛选中修改状态和专业。
