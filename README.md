@@ -106,6 +106,10 @@ API_BASE_URL=https://api.example.com CONTACT_EMAIL=privacy@example.com AEGIS_ID=
 已有数据库不得重跑基线；调整已有库前需核对目标结构与基线的差异，仓库不保留历史迁移及回填脚本。
 已有库需按基线为 `users.created_at` 补齐 `idx_users_created_at`，供新增账号趋势做时间范围查询。
 
+组织账号的水印隐藏权限由 `users.can_hide_watermark` 控制，默认值为 `0`。
+数据库维护人员将指定账号的值设为 `1` 后，该账号可以从用户菜单在当前标签页隐藏水印。
+设回 `0` 后，页面在下次获取当前账号信息时恢复水印。
+
 审计只使用 `audit_events`，按请求 `start_time` 所属 UTC 日期分区，
 初始化时创建 UTC 当天起的 30 个每日分区。
 脚本安装 `maintain_audit_events_partitions` 过程和每日 UTC 00:05 执行的

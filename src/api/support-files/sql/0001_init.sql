@@ -17,6 +17,7 @@ CREATE TABLE `users`
   `password_login_enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '是否允许密码登录，禁用时不要求修改密码',
   `password_change_required` tinyint(1) NOT NULL DEFAULT '1' COMMENT '首次登录或重置后必须更换口令',
   `is_admin` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否系统管理员，仅用于系统管理',
+  `can_hide_watermark` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否允许隐藏水印',
   `is_enabled` tinyint(1) NOT NULL DEFAULT '1' COMMENT '账号是否启用',
   `session_version` bigint unsigned NOT NULL DEFAULT '1' COMMENT '会话版本，口令修改、重置或停用时递增',
   `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间，UTC，由数据库维护',

@@ -479,6 +479,7 @@ func accountSnapshot(user userModels.User) auditModels.Snapshot {
 		"password_login_enabled":   user.PasswordLoginEnabled,
 		"password_change_required": user.PasswordChangeRequired,
 		"is_admin":                 user.IsAdmin,
+		"can_hide_watermark":       user.CanHideWatermark,
 		"is_enabled":               user.IsEnabled,
 		"created_at":               user.CreatedAt,
 		"revision":                 user.SessionVersion,
@@ -516,6 +517,7 @@ func info(user userModels.User) userModels.Info {
 		DisplayName:            user.DisplayName,
 		Email:                  user.Email,
 		IsAdmin:                user.IsAdmin,
+		CanHideWatermark:       user.CanHideWatermark,
 		PasswordLoginEnabled:   user.PasswordLoginEnabled,
 		PasswordChangeRequired: user.PasswordLoginEnabled && user.PasswordChangeRequired,
 	}

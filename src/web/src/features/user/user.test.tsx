@@ -51,6 +51,7 @@ const account = {
   display_name: '虚构管理员',
   email: 'fixture.admin@example.com',
   is_admin: true,
+  can_hide_watermark: false,
   password_login_enabled: true,
   password_change_required: false,
 };
@@ -140,6 +141,7 @@ const formBody = z.object({
 const runtimeConfig = getConfig();
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   window.AGILE_WORKSPACE_CONFIG = runtimeConfig;
 });
@@ -574,6 +576,7 @@ describe('登录与系统管理', () => {
       { ...studentAccount, workspace_id: '' },
       { ...studentAccount, workspace_name: '' },
       { ...studentAccount, is_admin: true },
+      { ...studentAccount, can_hide_watermark: true },
       { ...studentAccount, password_login_enabled: true },
       { ...studentAccount, password_change_required: true },
     ]) {
@@ -1067,10 +1070,27 @@ describe('登录与系统管理', () => {
     await user.click(trigger);
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByText(account.username)).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: '隐藏水印' })).not.toBeInTheDocument();
     await user.click(within(menu).getByRole('menuitem', { name: '退出登录' }));
     expect(await screen.findByRole('region', { name: '邮件登录' })).toBeVisible();
     expect(client.getQueryData(['private', 'records'])).toBeUndefined();
     expect(client.getQueryData(currentUserKey)).toBeNull();
+  });
+  it('普通账号有权隐藏水印时，可在当前标签页切换显示', async () => {
+    const { user } = setup('/', { ...account, is_admin: false, can_hide_watermark: true });
+    const trigger = await screen.findByRole('button', { name: '当前用户 虚构管理员' });
+    await user.click(trigger);
+    const hide = await screen.findByRole('menuitem', { name: '隐藏水印' });
+    expect(screen.queryByRole('menuitem', { name: '系统管理' })).not.toBeInTheDocument();
+    await user.click(hide);
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole('menuitem', { name: '显示水印' }));
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+
+    await user.click(trigger);
+    expect(await screen.findByRole('menuitem', { name: '隐藏水印' })).toBeVisible();
   });
   it.each([false, true])(
     '登录页按 URL 回跳工作空间并保留查询参数和锚点，已有会话=%s',
