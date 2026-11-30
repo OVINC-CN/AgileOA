@@ -29,6 +29,15 @@ export function usePersonTimelineView({
 }) {
   const client = useQueryClient();
   const pagination = useTablePagination();
+  const storageKey = `cpc-person:timeline-template:${workspaceID}`;
+  const [storedTemplateID] = useState(() => {
+    try {
+      const id = Number(localStorage.getItem(storageKey));
+      return Number.isSafeInteger(id) && id > 0 ? id : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [keyword, setKeyword] = useState('');
   const [chosenTemplate, setChosenTemplate] = useState<{ value: string; label: string } | null>(
     null,
@@ -41,14 +50,25 @@ export function usePersonTimelineView({
   const defaultTemplate = client.getQueryData(
     personTimelineTemplateOptions(workspaceID, 'list', '').queryKey,
   )?.[0];
-  const selectedTemplate = chosenTemplate ?? templates.data?.[0];
-  const templateID = Number(selectedTemplate?.value ?? 0);
+  // 只恢复当前人员权限范围内仍可见的模板。
+  const listedTemplate =
+    chosenTemplate ??
+    templates.data?.find((option) => option.value === String(storedTemplateID)) ??
+    templates.data?.[0];
+  // 未搜索的目录超过数量限制时，由模板详情验证已保存的选择。
+  const canRestoreByID =
+    keyword === '' && templates.error instanceof ApiError && templates.error.status === 400;
+  const templateID = Number(listedTemplate?.value ?? (canRestoreByID ? storedTemplateID : 0));
   const accessible = canList && !denied(templates.error);
   const template = useQuery({
     ...timelineViewOptions(workspaceID, templateID),
     enabled: active && accessible && templateID > 0,
   });
-  const nodes = accessible && !denied(template.error) ? (template.data?.nodes ?? []) : [];
+  const templateData = accessible && !denied(template.error) ? template.data : undefined;
+  const selectedTemplate =
+    listedTemplate ??
+    (templateData ? { value: String(templateID), label: templateData.template_name } : undefined);
+  const nodes = templateData?.nodes ?? [];
   const node = nodes.find((item) => item.numeric_id === nodeID) ?? nodes[0];
   const selectedID = node?.numeric_id ?? 0;
   const ready = accessible && templateID > 0 && selectedID > 0;
@@ -115,8 +135,14 @@ export function usePersonTimelineView({
       const option =
         options.find((item) => item.value === value) ??
         (defaultTemplate?.value === value ? defaultTemplate : undefined);
-      if (!option || value === String(templateID)) return;
+      if (!option) return;
+      try {
+        localStorage.setItem(storageKey, value);
+      } catch {
+        // 本地存储不可写时仍允许在当前页面切换模板。
+      }
       setChosenTemplate(option);
+      if (value === String(templateID)) return;
       setNodeID(0);
       pagination.setPage(1);
     },

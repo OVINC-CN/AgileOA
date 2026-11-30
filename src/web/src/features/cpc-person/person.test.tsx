@@ -23,6 +23,7 @@ import {
   timelineViewStatisticsOptions,
 } from '@/features/cpc-person/timeline-view-api';
 import type { TimelineNode } from '@/features/cpc-timeline/model';
+import { currentUserKey, userSchema } from '@/features/user/api';
 import { xlsxContentType } from '@/lib/spreadsheet';
 import { PageNavigationHarness } from '@/test/page-navigation-harness';
 
@@ -68,20 +69,123 @@ const statistics = {
   total: 45,
   stages: stages.map((stage, index) => ({ ...stage, count: [11, 7, 2, 5, 20][index] ?? 0 })),
 };
-const respond = (data: unknown) =>
+const respond = (data: unknown, status = 200, errorMsg = '') =>
   new Response(
     JSON.stringify({
       trace: '4bf92f3577b34da6a3ce929d0e0e4736',
-      error_msg: '',
+      error_msg: errorMsg,
       data,
     }),
+    { status },
   );
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('党建人员', () => {
+  it('时间线视图按空间恢复手动选择的模板，当前账号不可见时自动回退', async () => {
+    const preferred = { value: '1', label: '默认' };
+    const latest = { value: '2', label: '延期转正' };
+    let templates = [latest, preferred];
+    let requireSearch = false;
+    const fetch = vi.fn((path: string) => {
+      const url = new URL(path, 'https://example.com');
+      if (url.pathname.endsWith('/timeline-templates/list')) {
+        const keyword = url.searchParams.get('keyword') ?? '';
+        return Promise.resolve(
+          requireSearch && !keyword
+            ? respond(null, 400, '时间线模板较多，请输入名称搜索')
+            : respond(templates.filter(({ label }) => label.includes(keyword))),
+        );
+      }
+      const template = templates.find(({ value }) =>
+        url.pathname.endsWith(`/timeline-view/${value}`),
+      );
+      if (template) {
+        return Promise.resolve(
+          respond({
+            template_id: Number(template.value),
+            template_name: template.label,
+            nodes: [],
+          }),
+        );
+      }
+      throw new Error(`未预期请求：${path}`);
+    });
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    const open = (id: number, workspaceID: string) => {
+      const client = new QueryClient();
+      client.setQueryData(
+        currentUserKey,
+        userSchema.parse({
+          id,
+          username: `fictional-${String(id)}`,
+          display_name: '虚构账号',
+          email: '',
+          is_admin: false,
+          password_login_enabled: true,
+          password_change_required: false,
+        }),
+      );
+      return render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={[`/cpc/roster?workspace=${workspaceID}&tab=timeline`]}>
+            <PersonPage
+              workspaceID={workspaceID}
+              workspaceName="虚构空间"
+              actions={['cpc.person.list']}
+              refresh={() => Promise.resolve()}
+            />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    };
+    const selector = () => screen.getByRole('combobox', { name: '时间线' });
+    const expectSelected = (label: string) =>
+      waitFor(() => {
+        expect(selector()).toHaveTextContent(label);
+      });
+
+    const storageKey = `cpc-person:timeline-template:${first}`;
+    const page = open(3, first);
+    await expectSelected(latest.label);
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    await user.click(selector());
+    await user.click(screen.getByRole('option', { name: latest.label }));
+    expect(localStorage.getItem(storageKey)).toBe(latest.value);
+    await user.click(selector());
+    await user.click(screen.getByRole('option', { name: preferred.label }));
+    expect(localStorage.getItem(storageKey)).toBe(preferred.value);
+    page.unmount();
+
+    const reopened = open(3, first);
+    await expectSelected(preferred.label);
+    reopened.unmount();
+
+    const otherAccount = open(4, first);
+    await expectSelected(preferred.label);
+    otherAccount.unmount();
+
+    const otherWorkspace = open(3, second);
+    await expectSelected(latest.label);
+    otherWorkspace.unmount();
+
+    requireSearch = true;
+    const limitedCatalog = open(3, first);
+    await expectSelected(preferred.label);
+    limitedCatalog.unmount();
+
+    requireSearch = false;
+    templates = [latest];
+    fetch.mockClear();
+    open(4, first);
+    await expectSelected(latest.label);
+    expect(fetch.mock.calls.some(([path]) => path.endsWith('/timeline-view/1'))).toBe(false);
+  });
+
   it('通知直接打开目标人员时间线，审核模式沿用独立审核接口及权限', async () => {
     const timeline = {
       person_id: 42,
