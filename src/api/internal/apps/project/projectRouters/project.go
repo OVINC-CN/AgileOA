@@ -53,7 +53,7 @@ func ListProjects(c echo.Context) error {
 // @Summary 创建评优项目
 // @Description 项目按归属年份维护，同一空间的项目名称和年份组合唯一。detail_names 配置评分可选子项名称。
 // @Description 允许自行申报时必须填写 self_apply_deadline；保存时调度截止时间后 1 分钟的草稿自动提交任务。
-// @Description 启用总分计算后仅用公式计算；ranking_dimensions 可组合 grade、education_level、major、class_name，空数组表示全奖项统一排名。保存后后台重排全部已通过申报，同分并列且跳号。
+// @Description 启用总分计算后仅用公式计算；ranking_dimensions 可组合 education_level、grade、major、class_name，空数组表示全奖项统一排名。保存后后台重排全部已通过申报，同分并列且跳号。
 // @Tags 评奖评优
 // @Produce json
 // @Param workspace_id path string true "工作空间编号"
@@ -89,7 +89,7 @@ func CreateProject(c echo.Context) error {
 
 // UpdateProject 修改评优项目。
 // @Summary 修改评优项目
-// @Description 开启总分计算即忽略手填总分和排名；ranking_dimensions 支持年级、学历、专业、班级的任意组合，空数组为全奖项统一排名；保存后后台重排全部已通过申报，入队失败回滚。
+// @Description 开启总分计算即忽略手填总分和排名；ranking_dimensions 支持学历、年级、专业、班级的任意组合，空数组为全奖项统一排名；保存后后台重排全部已通过申报，入队失败回滚。
 // @Description 在工作空间锁内复核修改权限及版本，同时维护 detail_names；已被评分引用的子项名称不可移除。
 // @Description 允许自行申报时必须填写 self_apply_deadline；每次保存重新调度，截止时间变更后旧任务失效。
 // @Description 审批级别、处理人或签署方式变更后，未完成申报清空有效签署并从新流程第一级重新审批；草稿仍为草稿，已通过申报保留最终流程。仅修改每级 allow_edit 时同步未完成申报并提升版本，保留进度和签署；省略保留原值。项目内容及申报开关实时读取最新配置。

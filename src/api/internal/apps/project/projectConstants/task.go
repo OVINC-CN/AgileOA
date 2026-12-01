@@ -10,4 +10,4 @@ const (
 )
 
 // RankingDimensions 是申报排名支持的固定分组目录。
-var RankingDimensions = []string{"grade", "education_level", "major", "class_name"}
+var RankingDimensions = []string{"education_level", "grade", "major", "class_name"}

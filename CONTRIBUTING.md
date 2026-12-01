@@ -319,8 +319,8 @@ Vite 将 Flyfish 运行资源、资源清单及许可文件作为一组发布到
 及 `application-content-versions.tsx`。修改时联动原事务、Task 和配置读取位置。
 [项目表单](src/web/src/features/project/project-editor.tsx)的新建和编辑共用底部分区，
 包含主要信息、申报设置和分数计算。
-项目详情的自行申报与总分计算共用状态标签，排名维度逐项展示为标签。
-排名按学生档案的年级、学历、专业和班级任意组合分组。修改维度时检查保存后对已通过填报的重排结果。
+项目详情的自行申报与总分计算共用状态标签，排名维度逐项展示为标签。排名维度按学历、年级、专业、班级
+的顺序展示和保存，支持按学生档案中的这些维度任意组合分组。修改维度时检查保存后对已通过填报的重排结果。
 
 月度工作在时间轴通过文件名预览附件。[编辑抽屉](src/web/src/features/monthly-work/work-editor.tsx)
 内嵌[附件列表](src/web/src/features/monthly-work/attachments.tsx)，选择文件后立即上传，删除沿用二次确认。

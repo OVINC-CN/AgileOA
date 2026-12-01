@@ -133,7 +133,7 @@ func TestRankingDimensionsValidation(t *testing.T) {
 		Enabled:           true,
 		RankingDimensions: []string{"class_name", "major", "education_level", "grade"},
 	}
-	want := []string{"grade", "education_level", "major", "class_name"}
+	want := []string{"education_level", "grade", "major", "class_name"}
 	err := cleanRankingDimensions(&value)
 	if err != nil || !slices.Equal(value.RankingDimensions, want) {
 		t.Fatalf("排名维度未按固定目录保存：%v", err)
