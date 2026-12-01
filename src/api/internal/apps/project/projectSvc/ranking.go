@@ -19,10 +19,13 @@ import (
 )
 
 type applicationRankingRow struct {
-	ID, Revision            uint64
-	Rank                    *int32
-	Score                   *float64
-	Grade, Major, ClassName string
+	ID, Revision   uint64
+	Rank           *int32
+	Score          *float64
+	Grade          string
+	EducationLevel string
+	Major          string
+	ClassName      string
 }
 
 type applicationRankingChange struct {
@@ -68,7 +71,7 @@ func RankApplications(ctx context.Context, workspaceID string, projectID uint64)
 		// 只读取排名所需的基础维度及已保存总分，不读取敏感档案或未完成申报。
 		var rows []applicationRankingRow
 		if err := tx.Table("project_applications AS a").
-			Select("a.id, a.revision, a.rank, a.score, s.grade, s.major, s.class_name").
+			Select("a.id, a.revision, a.rank, a.score, s.grade, s.education_level, s.major, s.class_name").
 			Joins("JOIN students AS s ON s.workspace_id = a.workspace_id AND s.id = a.student_id").
 			Where("a.workspace_id = ? AND a.project_id = ? AND a.status = ?",
 				workspaceID, projectID, projectConstants.ApplicationApproved).
@@ -124,21 +127,26 @@ func rankApplicationRows(
 	if len(rows) > math.MaxInt32 {
 		return nil, errors.New("application ranking exceeds supported range")
 	}
-	groups := make(map[[3]string][]applicationRankingRow)
+	type groupKey struct {
+		Grade, EducationLevel, Major, ClassName string
+	}
+	groups := make(map[groupKey][]applicationRankingRow)
 	for _, row := range rows {
 		score := applicationRankingScore(row)
 		if math.IsNaN(score) || math.IsInf(score, 0) {
 			return nil, errors.New("application score is not finite")
 		}
-		var group [3]string
+		var group groupKey
 		for _, field := range dimensions {
 			switch field {
 			case "grade":
-				group[0] = row.Grade
+				group.Grade = row.Grade
+			case "education_level":
+				group.EducationLevel = row.EducationLevel
 			case "major":
-				group[1] = row.Major
+				group.Major = row.Major
 			case "class_name":
-				group[2] = row.ClassName
+				group.ClassName = row.ClassName
 			}
 		}
 		groups[group] = append(groups[group], row)

@@ -9,5 +9,5 @@ const (
 	NotifyRankingFailure = "project:notify_ranking_failure"
 )
 
-// RankingDimensions 固定排名分组目录，不包含学历或任意学生字段。
-var RankingDimensions = []string{"grade", "major", "class_name"}
+// RankingDimensions 是申报排名支持的固定分组目录。
+var RankingDimensions = []string{"grade", "education_level", "major", "class_name"}

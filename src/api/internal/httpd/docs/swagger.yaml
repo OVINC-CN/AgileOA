@@ -5365,14 +5365,15 @@ definitions:
         type: boolean
       ranking_dimensions:
         description: |-
-          RankingDimensions 按年级、专业、班级的任意组合分组排名，空数组表示全奖项统一排名。
+          RankingDimensions 按年级、学历、专业、班级的任意组合分组排名，空数组表示全奖项统一排名。
           仅启用总分计算时可配置；已通过申报按总分降序，同分并列且跳号，空总分按 0 分。
         example:
         - grade
-        - major
+        - education_level
         items:
           enum:
           - grade
+          - education_level
           - major
           - class_name
           type: string
@@ -14857,7 +14858,7 @@ paths:
       description: |-
         项目按归属年份维护，同一空间的项目名称和年份组合唯一。detail_names 配置评分可选子项名称。
         允许自行申报时必须填写 self_apply_deadline；保存时调度截止时间后 1 分钟的草稿自动提交任务。
-        启用总分计算后仅用公式计算；ranking_dimensions 可组合 grade、major、class_name，空数组表示全奖项统一排名。保存后后台重排全部已通过申报，同分并列且跳号。
+        启用总分计算后仅用公式计算；ranking_dimensions 可组合 grade、education_level、major、class_name，空数组表示全奖项统一排名。保存后后台重排全部已通过申报，同分并列且跳号。
       parameters:
       - description: 工作空间编号
         in: path
@@ -14937,7 +14938,7 @@ paths:
       consumes:
       - application/json
       description: |-
-        开启总分计算即忽略手填总分和排名；ranking_dimensions 支持年级、专业、班级的任意组合，空数组为全奖项统一排名；保存后后台重排全部已通过申报，入队失败回滚。
+        开启总分计算即忽略手填总分和排名；ranking_dimensions 支持年级、学历、专业、班级的任意组合，空数组为全奖项统一排名；保存后后台重排全部已通过申报，入队失败回滚。
         在工作空间锁内复核修改权限及版本，同时维护 detail_names；已被评分引用的子项名称不可移除。
         允许自行申报时必须填写 self_apply_deadline；每次保存重新调度，截止时间变更后旧任务失效。
         审批级别、处理人或签署方式变更后，未完成申报清空有效签署并从新流程第一级重新审批；草稿仍为草稿，已通过申报保留最终流程。仅修改每级 allow_edit 时同步未完成申报并提升版本，保留进度和签署；省略保留原值。项目内容及申报开关实时读取最新配置。
