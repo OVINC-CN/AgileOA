@@ -101,9 +101,11 @@ it('项目详情用条件树和公式代码块展示配置，不显示编辑控�
   for (const role of ['checkbox', 'combobox', 'textbox', 'button']) {
     expect(detail.queryByRole(role)).not.toBeInTheDocument();
   }
-  rerender(showDetail({ ...project.score_calculation, ranking_dimensions: ['grade', 'major'] }));
+  rerender(
+    showDetail({ ...project.score_calculation, ranking_dimensions: ['grade', 'education_level'] }),
+  );
   expect(detail.getByText('年级', badge)).toBeVisible();
-  expect(detail.getByText('专业', badge)).toBeVisible();
+  expect(detail.getByText('学历', badge)).toBeVisible();
   rerender(showDetail(emptyScoreCalculation()));
   expect(detail.getByText('关闭', badge)).toBeVisible();
   expect(detail.queryByText('排名维度')).not.toBeInTheDocument();
@@ -271,18 +273,19 @@ it('开启总分计算后可组合排名维度，关闭后清空且隐藏配置'
   const enabled = screen.getByRole('checkbox', { name: '启用总分计算' });
   await user.click(enabled);
   const dimensions = within(screen.getByRole('group', { name: '排名维度' }));
-  for (const label of ['年级', '专业', '班级']) {
+  for (const label of ['年级', '学历', '专业', '班级']) {
     await user.click(dimensions.getByRole('checkbox', { name: label }));
     expect(dimensions.getByRole('checkbox', { name: label })).toBeChecked();
   }
   await user.click(dimensions.getByRole('checkbox', { name: '专业' }));
   expect(dimensions.getByRole('checkbox', { name: '年级' })).toBeChecked();
+  expect(dimensions.getByRole('checkbox', { name: '学历' })).toBeChecked();
   expect(dimensions.getByRole('checkbox', { name: '专业' })).not.toBeChecked();
   expect(dimensions.getByRole('checkbox', { name: '班级' })).toBeChecked();
   await user.click(enabled);
   expect(screen.queryByRole('group', { name: '排名维度' })).not.toBeInTheDocument();
   await user.click(enabled);
-  for (const label of ['年级', '专业', '班级']) {
+  for (const label of ['年级', '学历', '专业', '班级']) {
     expect(screen.getByRole('checkbox', { name: label })).not.toBeChecked();
   }
 });
@@ -290,7 +293,7 @@ it('开启总分计算后可组合排名维度，关闭后清空且隐藏配置'
 it('排名维度按固定目录保存，拒绝未启用、重复或未知维度', () => {
   const base: ScoreCalculation = {
     enabled: true,
-    ranking_dimensions: ['class_name', 'grade', 'major'],
+    ranking_dimensions: ['class_name', 'grade', 'major', 'education_level'],
     rules: [
       {
         condition: { type: 'condition', field: 'grade', operator: 'in', values: ['2026'] },
@@ -298,12 +301,18 @@ it('排名维度按固定目录保存，拒绝未启用、重复或未知维度'
       },
     ],
   };
-  expect(cleanScoreCalculation(base)?.ranking_dimensions).toEqual(['grade', 'major', 'class_name']);
+  expect(scoreCalculationSchema.parse(base).ranking_dimensions).toEqual(base.ranking_dimensions);
+  expect(cleanScoreCalculation(base)?.ranking_dimensions).toEqual([
+    'grade',
+    'education_level',
+    'major',
+    'class_name',
+  ]);
   expect(() => cleanScoreCalculation({ ...base, enabled: false })).toThrow('先启用');
   expect(() => cleanScoreCalculation({ ...base, ranking_dimensions: ['grade', 'grade'] })).toThrow(
     '重复',
   );
   expect(
-    scoreCalculationSchema.safeParse({ ...base, ranking_dimensions: ['education_level'] }).success,
+    scoreCalculationSchema.safeParse({ ...base, ranking_dimensions: ['student_no'] }).success,
   ).toBe(false);
 });

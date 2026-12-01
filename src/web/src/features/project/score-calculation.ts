@@ -12,6 +12,7 @@ export const scoreConditionFields = [
 
 export const rankingDimensionFields = [
   { value: 'grade', label: '年级' },
+  { value: 'education_level', label: '学历' },
   { value: 'major', label: '专业' },
   { value: 'class_name', label: '班级' },
 ] as const;
@@ -38,7 +39,7 @@ const conditionSchema: z.ZodType<ScoreCondition> = z.lazy(() =>
 
 export const scoreCalculationSchema = z.object({
   enabled: z.boolean(),
-  ranking_dimensions: z.array(z.enum(['grade', 'major', 'class_name'])),
+  ranking_dimensions: z.array(z.enum(rankingDimensionFields.map(({ value }) => value))),
   rules: z.array(z.object({ condition: conditionSchema.nullable(), formula: z.string() })),
 });
 

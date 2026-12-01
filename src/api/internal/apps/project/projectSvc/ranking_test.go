@@ -85,13 +85,41 @@ func TestApplicationRankingTiesNullAndIdempotence(t *testing.T) {
 	}
 }
 
+func TestApplicationRankingByEducation(t *testing.T) {
+	high, middle, low := 90.0, 80.0, 70.0
+	rows := []applicationRankingRow{
+		{ID: 1, Score: &high, Grade: "2026", EducationLevel: "本科"},
+		{ID: 2, Score: &middle, Grade: "2026", EducationLevel: "硕士"},
+		{ID: 3, Score: &middle, Grade: "2026", EducationLevel: "本科"},
+		{ID: 4, Score: &low, Grade: "2025", EducationLevel: "本科"},
+	}
+	for _, test := range []struct {
+		dimensions []string
+		want       []int32
+	}{
+		{[]string{"education_level"}, []int32{1, 1, 2, 3}},
+		{[]string{"grade", "education_level", "major", "class_name"}, []int32{1, 1, 2, 1}},
+	} {
+		changes, err := rankApplicationRows(rows, test.dimensions)
+		if err != nil || len(changes) != len(rows) {
+			t.Fatalf("排名分组失败：%v，变更 %d 条", err, len(changes))
+		}
+		for index, change := range changes {
+			if got := rankingLogValue(change.After); got != test.want[index] {
+				t.Fatalf("维度 %v 的申报 %d 排名为 %v，期望 %d",
+					test.dimensions, change.ID, got, test.want[index])
+			}
+		}
+	}
+}
+
 func TestRankingDimensionsValidation(t *testing.T) {
 	for _, test := range []struct {
 		enabled    bool
 		dimensions []string
 	}{
 		{false, []string{"grade"}},
-		{true, []string{"education_level"}},
+		{true, []string{"student_no"}},
 		{true, []string{"major", "major"}},
 		{true, []string{""}},
 	} {
@@ -102,10 +130,12 @@ func TestRankingDimensionsValidation(t *testing.T) {
 		}
 	}
 	value := projectModels.ScoreCalculation{
-		Enabled: true, RankingDimensions: []string{"class_name", "major", "grade"},
+		Enabled:           true,
+		RankingDimensions: []string{"class_name", "major", "education_level", "grade"},
 	}
-	if err := cleanRankingDimensions(&value); err != nil ||
-		!slices.Equal(value.RankingDimensions, []string{"grade", "major", "class_name"}) {
+	want := []string{"grade", "education_level", "major", "class_name"}
+	err := cleanRankingDimensions(&value)
+	if err != nil || !slices.Equal(value.RankingDimensions, want) {
 		t.Fatalf("排名维度未按固定目录保存：%v", err)
 	}
 }
