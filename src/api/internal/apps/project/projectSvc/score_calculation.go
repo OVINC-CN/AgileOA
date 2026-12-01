@@ -84,7 +84,7 @@ func cleanRankingDimensions(value *projectModels.ScoreCalculation) error {
 	seen := make(map[string]bool, len(value.RankingDimensions))
 	for _, field := range value.RankingDimensions {
 		if !slices.Contains(projectConstants.RankingDimensions, field) || seen[field] {
-			return invalid("排名维度仅支持年级、学历、专业、班级，且不能重复")
+			return invalid("排名维度仅支持学历、年级、专业、班级，且不能重复")
 		}
 		seen[field] = true
 	}

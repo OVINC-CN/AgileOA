@@ -534,7 +534,7 @@ CREATE TABLE `projects`
   `updated_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '更新时间，UTC，由数据库维护',
   `allow_self_apply` boolean NOT NULL DEFAULT FALSE COMMENT '是否允许在籍学生自行申报',
   `self_apply_deadline` datetime(6) DEFAULT NULL COMMENT '自行申报截止时间，UTC；开放申报时必填，截止后自动提交草稿',
-  `score_calculation` json DEFAULT NULL COMMENT '申报公式总分计算及年级、学历、专业、班级组合排名配置',
+  `score_calculation` json DEFAULT NULL COMMENT '申报公式总分计算及学历、年级、专业、班级组合排名配置',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_projects_tenant_id` (`workspace_id`, `id`),
   UNIQUE KEY `uk_projects_name_year` (`workspace_id`, `name`, `year`),

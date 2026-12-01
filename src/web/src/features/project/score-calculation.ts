@@ -11,8 +11,8 @@ export const scoreConditionFields = [
 ] as const;
 
 export const rankingDimensionFields = [
-  { value: 'grade', label: '年级' },
   { value: 'education_level', label: '学历' },
+  { value: 'grade', label: '年级' },
   { value: 'major', label: '专业' },
   { value: 'class_name', label: '班级' },
 ] as const;

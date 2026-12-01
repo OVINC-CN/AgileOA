@@ -102,10 +102,13 @@ it('项目详情用条件树和公式代码块展示配置，不显示编辑控�
     expect(detail.queryByRole(role)).not.toBeInTheDocument();
   }
   rerender(
-    showDetail({ ...project.score_calculation, ranking_dimensions: ['grade', 'education_level'] }),
+    showDetail({
+      ...project.score_calculation,
+      ranking_dimensions: ['grade', 'education_level', 'major', 'class_name'],
+    }),
   );
-  expect(detail.getByText('年级', badge)).toBeVisible();
-  expect(detail.getByText('学历', badge)).toBeVisible();
+  const rankingBadges = detail.getAllByText(/^(学历|年级|专业|班级)$/u, badge);
+  expect(rankingBadges.map((item) => item.textContent)).toEqual(['学历', '年级', '专业', '班级']);
   rerender(showDetail(emptyScoreCalculation()));
   expect(detail.getByText('关闭', badge)).toBeVisible();
   expect(detail.queryByText('排名维度')).not.toBeInTheDocument();
@@ -273,6 +276,9 @@ it('开启总分计算后可组合排名维度，关闭后清空且隐藏配置'
   const enabled = screen.getByRole('checkbox', { name: '启用总分计算' });
   await user.click(enabled);
   const dimensions = within(screen.getByRole('group', { name: '排名维度' }));
+  expect(dimensions.getAllByRole('checkbox')).toEqual(
+    ['学历', '年级', '专业', '班级'].map((name) => dimensions.getByRole('checkbox', { name })),
+  );
   for (const label of ['年级', '学历', '专业', '班级']) {
     await user.click(dimensions.getByRole('checkbox', { name: label }));
     expect(dimensions.getByRole('checkbox', { name: label })).toBeChecked();
@@ -303,8 +309,8 @@ it('排名维度按固定目录保存，拒绝未启用、重复或未知维度'
   };
   expect(scoreCalculationSchema.parse(base).ranking_dimensions).toEqual(base.ranking_dimensions);
   expect(cleanScoreCalculation(base)?.ranking_dimensions).toEqual([
-    'grade',
     'education_level',
+    'grade',
     'major',
     'class_name',
   ]);

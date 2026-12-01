@@ -30,9 +30,10 @@ type ScoreRule struct {
 type ScoreCalculation struct {
 	// Enabled 开启后总分仅由公式计算，忽略请求中的总分和排名。
 	Enabled bool `json:"enabled" example:"false"`
-	// RankingDimensions 按年级、学历、专业、班级的任意组合分组排名，空数组表示全奖项统一排名。
+	// RankingDimensions 支持学历、年级、专业、班级任意组合，保存和返回时按此顺序排列。
+	// 空数组表示全奖项统一排名。
 	// 仅启用总分计算时可配置；已通过申报按总分降序，同分并列且跳号，空总分按 0 分。
-	RankingDimensions []string `json:"ranking_dimensions" example:"grade,education_level" enums:"grade,education_level,major,class_name"`
+	RankingDimensions []string `json:"ranking_dimensions" example:"education_level,grade" enums:"education_level,grade,major,class_name"`
 	// Rules 是按顺序使用首个匹配组的规则，不提供默认或兜底公式。
 	Rules []ScoreRule `json:"rules"`
 }
