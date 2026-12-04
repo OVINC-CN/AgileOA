@@ -13,5 +13,5 @@ const (
 	Ready                            = "ready"
 	Deleting                         = "deleting"
 	FilenameLength                   = 255
-	ObjectKeyMaxBytes                = 1024
+	ObjectKeyMaxBytes                = 512
 )
