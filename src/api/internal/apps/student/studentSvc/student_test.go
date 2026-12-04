@@ -887,12 +887,12 @@ func checkTransfers(
 		!strings.Contains(spreadsheettest.Text(t, file.Content), "枚举字段：") ||
 		!strings.Contains(spreadsheettest.Text(t, file.Content), "出国联培（joint_abroad）") ||
 		!strings.Contains(spreadsheettest.Text(t, file.Content), "宗教信仰起始年份") ||
-		!strings.Contains(spreadsheettest.Text(t, file.Content), "姓名,头像,") ||
 		!strings.Contains(spreadsheettest.Text(t, file.Content), "户籍所在地（省市）,籍贯,") {
-		t.Fatal("完整模板缺少住宿枚举说明、头像、籍贯或敏感列")
+		t.Fatal("完整模板缺少住宿枚举说明、籍贯或敏感列")
 	}
-	if strings.Contains(spreadsheettest.Text(t, file.Content), ",出生日期,") {
-		t.Fatal("导入模板包含只读出生日期列")
+	if strings.Contains(spreadsheettest.Text(t, file.Content), ",出生日期,") ||
+		strings.Contains(spreadsheettest.Text(t, file.Content), ",头像,") {
+		t.Fatal("导入模板包含出生日期或头像列")
 	}
 	grant(t, server, admin, workspaceID, userID, full)
 	avatarKey := "workspaces/" + workspaceID + "/students/avatars/虚构头像.png"
@@ -904,9 +904,9 @@ func checkTransfers(
 			"POST",
 			path+"/import",
 			studentModels.ImportRequest{
-				Content: spreadsheettest.Fixture(t, "学号,姓名,性别,头像,户籍所在地（省市）,籍贯,"+
+				Content: spreadsheettest.Fixture(t, "学号,姓名,性别,户籍所在地（省市）,籍贯,"+
 					fixtureAcademicHeader+",身份证号码\n"+
-					"00000002,虚构导入学生,自填性别,"+avatarKey+",虚构导入户籍,虚构导入籍贯,"+
+					"00000002,虚构导入学生,自填性别,虚构导入户籍,虚构导入籍贯,"+
 					fixtureAcademicValues+","+fixtureIdentityNumber+"\n"),
 			},
 			cookie,
@@ -916,18 +916,23 @@ func checkTransfers(
 	if imported.Created != 1 {
 		t.Fatal("基础模板没有导入")
 	}
-	var withAvatar studentModels.Student
+	var importedStudent studentModels.Student
 	if err := db.DB().WithContext(t.Context()).
 		Where("workspace_id = ? AND student_no = ?", workspaceID, "00000002").
-		Take(&withAvatar).Error; err != nil || withAvatar.Avatar != avatarKey ||
-		withAvatar.Origin != "虚构导入户籍" || withAvatar.NativePlace != "虚构导入籍贯" {
-		t.Fatal("导入未独立保存户籍和籍贯，或未原样保存头像的 COS 对象键")
+		Take(&importedStudent).Error; err != nil || importedStudent.Avatar != "" ||
+		importedStudent.Origin != "虚构导入户籍" || importedStudent.NativePlace != "虚构导入籍贯" {
+		t.Fatal("导入未独立保存户籍和籍贯，或新增学生已有头像")
+	}
+	if err := db.DB().WithContext(t.Context()).Model(&studentModels.Student{}).
+		Where("workspace_id = ? AND id = ?", workspaceID, importedStudent.ID).
+		Update("avatar", avatarKey).Error; err != nil {
+		t.Fatal(err)
 	}
 	request(t, server, "POST", path+"/import", studentModels.ImportRequest{
 		Content: spreadsheettest.Fixture(
 			t,
 			"学号,姓名,头像,"+fixtureAcademicHeader+",性别,身份证号码\n"+
-				"CROSS-AVATAR,虚构学生,workspaces/w7m2k9p4s6n8c3x5/students/avatars/照片.png,"+
+				"IMPORT-AVATAR,虚构学生,"+avatarKey+","+
 				fixtureAcademicValues+",女,"+fixtureIdentityNumber+"\n",
 		),
 	}, cookie, 400)
@@ -994,9 +999,10 @@ func checkTransfers(
 		strings.Contains(spreadsheettest.Text(t, ordinary.Content), "是否独生子女") {
 		t.Fatal("基础导出包含敏感列")
 	}
-	if !strings.Contains(spreadsheettest.Text(t, ordinary.Content), avatarKey) ||
+	if strings.Contains(spreadsheettest.Text(t, ordinary.Content), avatarKey) ||
+		strings.Contains(spreadsheettest.Text(t, ordinary.Content), ",头像,") ||
 		!strings.Contains(spreadsheettest.Text(t, ordinary.Content), "虚构导入户籍,虚构导入籍贯") {
-		t.Fatal("基础导出未保留可再次导入的头像对象键、户籍或籍贯")
+		t.Fatal("基础导出包含头像或未保留户籍和籍贯")
 	}
 	grant(t, server, admin, workspaceID, userID, full)
 	request(

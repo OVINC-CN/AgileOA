@@ -19,7 +19,6 @@ import (
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/attachment/attachmentModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/attachment/attachmentUtils"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/audit/auditModels"
-	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentConstants"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentUtils"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/logger"
@@ -56,17 +55,15 @@ func PrepareAvatar(
 				request.ContentType != "image/webp" {
 				return invalid("头像仅支持 JPEG、PNG 或 WebP 图片")
 			}
-			if !validAvatarKey(workspaceID, avatarPrefix(workspaceID)+request.Filename) {
-				return invalid("头像文件名须使用 JPEG、PNG 或 WebP 扩展名")
-			}
 			key, err := attachmentUtils.RandomObjectName(
-				avatarPrefix(workspaceID)+strconv.FormatUint(id, 10), request.Filename,
+				"workspaces/"+workspaceID+"/students/avatars/"+strconv.FormatUint(id, 10),
+				request.Filename,
 			)
 			if err != nil {
 				return err
 			}
-			if len(key) > studentConstants.AvatarMaxKeyBytes {
-				return invalid("头像文件名过长")
+			if err := validateAvatarUploadKey(key); err != nil {
+				return err
 			}
 			digest := sha256.Sum256([]byte(key))
 			file := studentModels.AvatarUpload{
@@ -249,32 +246,15 @@ func logAvatarUpload(
 	)
 }
 
-func avatarPrefix(workspaceID string) string {
-	return "workspaces/" + workspaceID + "/students/avatars/"
-}
-
-func validAvatarKey(workspaceID, key string) bool {
-	prefix := avatarPrefix(workspaceID)
-	relative, ok := strings.CutPrefix(key, prefix)
-	if !ok {
-		relative, ok = strings.CutPrefix(key, attachmentUtils.WithObjectPrefix(prefix))
+func validateAvatarUploadKey(key string) error {
+	if len(key) > attachmentConstants.ObjectKeyMaxBytes {
+		return invalid("头像文件名过长")
 	}
-	if !ok || len(key) > studentConstants.AvatarMaxKeyBytes ||
-		!validText(key, studentConstants.AvatarMaxKeyBytes, false) ||
-		strings.ContainsAny(relative, `\%?#`) {
-		return false
-	}
-	// 拒绝可能被浏览器或 CDN 解释为目录跳转的路径段。
-	for segment := range strings.SplitSeq(relative, "/") {
-		switch strings.TrimSpace(segment) {
-		case "", ".", "..":
-			return false
+	switch strings.ToLower(path.Ext(key)) {
+	case ".jpg", ".jpeg", ".png", ".webp":
+		if !strings.ContainsAny(key, "%?#") {
+			return nil
 		}
 	}
-	switch strings.ToLower(path.Ext(relative)) {
-	case ".jpg", ".jpeg", ".png", ".webp":
-		return true
-	default:
-		return false
-	}
+	return invalid("头像文件名须使用 JPEG、PNG 或 WebP 扩展名")
 }

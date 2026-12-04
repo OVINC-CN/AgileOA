@@ -3,39 +3,29 @@ package studentSvc
 import (
 	"strings"
 	"testing"
-
-	"github.com/OVINC-CN/AgileOA/src/api/internal/config"
 )
 
-func TestAvatarKeyBelongsToCurrentWorkspaceAndAvatarDirectory(t *testing.T) {
-	original := config.Config.COS.Prefix
-	config.Config.COS.Prefix = "apps/agile"
-	t.Cleanup(func() { config.Config.COS.Prefix = original })
-
-	workspaceID := "w7m2k9p4s6n8c3x5"
-	prefix := avatarPrefix(workspaceID)
+func TestAvatarUploadObjectKeyLengthAndExtension(t *testing.T) {
+	prefix := "apps/agile/workspaces/w7m2k9p4s6n8c3x5/students/avatars/1/012345abcd/"
+	keyStem := prefix + strings.Repeat("图", 100)
+	keyStem += strings.Repeat("a", 512-len(keyStem)-len(".png"))
 	for _, key := range []string{
-		prefix + "新生照片/虚构学生 1.JPG",
-		"apps/agile/" + prefix + "头像.webp",
+		prefix + "虚构学生 1.JPG",
+		prefix + "头像.webp",
+		keyStem + ".png",
 	} {
-		if !validAvatarKey(workspaceID, key) {
-			t.Fatalf("合法的原始 COS 对象键被拒绝：%q", key)
+		if err := validateAvatarUploadKey(key); err != nil {
+			t.Fatalf("合法的头像对象键被拒绝：%v", err)
 		}
 	}
 	for _, key := range []string{
-		"https://cdn.example.com/头像.png?eo-sign=fixture",
-		avatarPrefix("r4v8b2m6k9d3p5s7") + "头像.png",
-		"apps/agile/" + avatarPrefix("r4v8b2m6k9d3p5s7") + "头像.png",
-		"apps/other/" + prefix + "头像.png",
-		"workspaces/" + workspaceID + "/projects/1/头像.png",
-		prefix + "../头像.png",
-		prefix + "%2e%2e/头像.png",
-		prefix + "文件/../../头像.png",
-		prefix + "头像.png?token=fixture",
+		prefix + "头像%20.png",
+		prefix + "头像?.png",
+		prefix + "头像#.png",
 		prefix + "头像.svg",
-		prefix + strings.Repeat("图", 342) + ".png",
+		keyStem + "a.png",
 	} {
-		if validAvatarKey(workspaceID, key) {
+		if err := validateAvatarUploadKey(key); err == nil {
 			t.Fatalf("越界或非法对象键被接受：%q", key)
 		}
 	}
