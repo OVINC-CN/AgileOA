@@ -4,12 +4,11 @@ import "github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentModels"
 
 // 固定信息类别对应基础和敏感两类权限。
 const (
-	ObjectStudent     = "student"
-	Basic             = "basic"
-	Sensitive         = "sensitive"
-	AvatarMaxKeyBytes = 1024
-	ExportReligion    = "religion"
-	ExportOffCampus   = "off_campus"
+	ObjectStudent   = "student"
+	Basic           = "basic"
+	Sensitive       = "sensitive"
+	ExportReligion  = "religion"
+	ExportOffCampus = "off_campus"
 )
 
 // Definition 的 SQL 列只由代码登记，外部输入不能选择任意列。
@@ -49,19 +48,6 @@ var Fields = []Definition{
 			Options:       []studentModels.Option{},
 		},
 		Column: "s.name",
-	},
-	{
-		Field: studentModels.Field{
-			Key:           "avatar",
-			Label:         "头像",
-			Group:         Basic,
-			Type:          "text",
-			MaxLength:     AvatarMaxKeyBytes,
-			StorageLength: AvatarMaxKeyBytes,
-			Example:       "workspaces/w7m2k9p4s6n8c3x5/students/avatars/照片.png",
-			Options:       []studentModels.Option{},
-		},
-		Column: "s.avatar",
 	},
 	{
 		Field: studentModels.Field{

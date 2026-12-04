@@ -280,6 +280,7 @@ COS 和 STS 协议位于 [tencentcos](src/api/internal/apis/tencentcos/)。
 [Vite](src/web/vite.config.ts) 从 COS SDK 发布包的 `index.js` 构建，使用
 [pnpm 配置](src/web/pnpm-workspace.yaml) 固定的 XML 解析器版本。
 头像入口为 [avatar.go](src/api/internal/apps/student/studentSvc/avatar.go)，
+学生导入模板及导出工作簿省略头像，导入后在学生编辑页上传。
 待完成记录保存在 `student_avatar_uploads`，完成前保留旧头像。前端使用公共文件按钮，
 预览由 [file-preview.ts](src/web/src/lib/file-preview.ts) 识别类型，
 [attachment-preview.ts](src/web/src/lib/attachment-preview.ts) 按需加载 Flyfish 渲染器。

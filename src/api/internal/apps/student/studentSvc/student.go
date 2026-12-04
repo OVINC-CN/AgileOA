@@ -55,7 +55,7 @@ func Create(ctx context.Context, workspaceID string, request studentModels.Creat
 			}
 
 			// 保存基础、敏感信息及同事务审计快照。
-			student, err := create(tx, workspaceID, request.Input, "")
+			student, err := create(tx, workspaceID, request.Input)
 			if err != nil {
 				return err
 			}
@@ -262,7 +262,7 @@ func detailData(
 		values := offCampusValues(detail)
 		result.OffCampusDetails = &values
 	}
-	// 头像路径在导入或上传时已校验，按本空间学生记录里的完整键签名。
+	// 按本空间学生记录保存的头像对象键签名。
 	if record.Avatar != "" && storage.Enabled() {
 		result.AvatarURL = storage.SignedCDNURL(tx.Statement.Context, record.Avatar)
 	}
@@ -353,7 +353,7 @@ func Delete(ctx context.Context, workspaceID string, id, revision uint64) error 
 	return err
 }
 
-func create(tx *gorm.DB, workspaceID string, request studentModels.Input, avatar string) (
+func create(tx *gorm.DB, workspaceID string, request studentModels.Input) (
 	studentModels.Student, error,
 ) {
 	input, err := cleanInput(request)
@@ -364,10 +364,6 @@ func create(tx *gorm.DB, workspaceID string, request studentModels.Input, avatar
 	if err != nil {
 		return studentModels.Student{}, err
 	}
-	if avatar != "" && !validAvatarKey(workspaceID, avatar) {
-		return studentModels.Student{}, invalid("头像路径无效，请检查导入内容")
-	}
-	record.Avatar = avatar
 	record.Revision = 1
 	student := studentModels.Student{WorkspaceID: workspaceID, BasicRecord: record}
 
