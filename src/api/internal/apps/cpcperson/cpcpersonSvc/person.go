@@ -197,8 +197,8 @@ func Detail(
 	ctx context.Context,
 	workspaceID string,
 	id uint64,
-) (cpcpersonModels.Info, error) {
-	var result cpcpersonModels.Info
+) (cpcpersonModels.DetailInfo, error) {
+	var result cpcpersonModels.DetailInfo
 	err := accessUtils.Workspace(ctx, workspaceID, accessConstants.CPCPersonDetail,
 		event(workspaceID, id),
 		func(tx *gorm.DB, principal accessModels.Principal, audit *auditModels.Event) error {
@@ -209,10 +209,20 @@ func Detail(
 			if err := access.require(accessConstants.CPCPersonDetail); err != nil {
 				return err
 			}
-			result, err = detail(tx, workspaceID, id, access, accessConstants.CPCPersonDetail)
+			// 详情从当前空间的关联学生读取出生日期和身份证号。
+			scope := access.limit(
+				infoScope(tx, workspaceID),
+				accessConstants.CPCPersonDetail,
+				"p.party_branch_id",
+			)
+			scope = withBranchSecretaries(scope, "s.birth_date", "s.identity_number")
+			if err := takePerson(scope, id, &result); err != nil {
+				return err
+			}
+			setCapabilities(&result.Info, access)
 			audit.ReturnedIDs = []string{strconv.FormatUint(id, 10)}
 			audit.ReturnedCount = 1
-			return err
+			return nil
 		})
 	return result, err
 }
@@ -281,15 +291,18 @@ func infoScope(tx *gorm.DB, workspaceID string) *gorm.DB {
 		Where("p.workspace_id = ?", workspaceID)
 }
 
-func withBranchSecretaries(scope *gorm.DB) *gorm.DB {
+func withBranchSecretaries(scope *gorm.DB, extraColumns ...string) *gorm.DB {
+	columns := personColumns + ", COALESCE((SELECT JSON_ARRAYAGG(ss.name) FROM cpc_people AS secretary " +
+		"JOIN students AS ss ON ss.workspace_id = secretary.workspace_id " +
+		"AND ss.id = secretary.student_id " +
+		"WHERE secretary.workspace_id = p.workspace_id " +
+		"AND secretary.party_branch_id = p.party_branch_id " +
+		"AND CAST(secretary.party_position AS BINARY) = ?), JSON_ARRAY()) AS party_branch_secretaries"
+	for _, extra := range extraColumns {
+		columns += ", " + extra
+	}
 	return scope.Select(
-		personColumns+", COALESCE((SELECT JSON_ARRAYAGG(ss.name) FROM cpc_people AS secretary "+
-			"JOIN students AS ss ON ss.workspace_id = secretary.workspace_id "+
-			"AND ss.id = secretary.student_id "+
-			"WHERE secretary.workspace_id = p.workspace_id "+
-			"AND secretary.party_branch_id = p.party_branch_id "+
-			"AND CAST(secretary.party_position AS BINARY) = ?), JSON_ARRAY()) "+
-			"AS party_branch_secretaries",
+		columns,
 		"党支部书记",
 	)
 }
@@ -299,12 +312,17 @@ func detail(
 ) (cpcpersonModels.Info, error) {
 	var result cpcpersonModels.Info
 	scope := access.limit(infoScope(tx, workspaceID), action, "p.party_branch_id")
-	err := withBranchSecretaries(scope).Where("p.id = ?", id).Take(&result).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return result, missing()
-	}
+	err := takePerson(withBranchSecretaries(scope), id, &result)
 	setCapabilities(&result, access)
 	return result, err
+}
+
+func takePerson(scope *gorm.DB, id uint64, result any) error {
+	err := scope.Where("p.id = ?", id).Take(result).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return missing()
+	}
+	return err
 }
 
 func setCapabilities(info *cpcpersonModels.Info, access personAccess) {

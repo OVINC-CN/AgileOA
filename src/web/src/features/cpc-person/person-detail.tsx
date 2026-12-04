@@ -1,6 +1,6 @@
 import { DetailSection } from '@/components/detail-section';
 import { DetailValue } from '@/components/detail-value';
-import { type Person, stageLabel } from '@/features/cpc-person/api';
+import { type PersonDetails, stageLabel } from '@/features/cpc-person/api';
 
 const sections = [
   {
@@ -33,6 +33,8 @@ const sections = [
       ['gender', '性别'],
       ['ethnicity', '民族'],
       ['phone', '联系电话'],
+      ['birth_date', '出生日期'],
+      ['identity_number', '身份证号'],
     ],
   },
   {
@@ -44,10 +46,10 @@ const sections = [
   },
 ] as const satisfies readonly {
   title: string;
-  fields: readonly (readonly [keyof Person, string])[];
+  fields: readonly (readonly [keyof PersonDetails, string])[];
 }[];
 
-export function PersonDetail({ person }: { person: Person }) {
+export function PersonDetail({ person }: { person: PersonDetails }) {
   const values = {
     ...person,
     stage: stageLabel(person.stage),
