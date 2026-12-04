@@ -1119,6 +1119,187 @@ definitions:
         example: 4bf92f3577b34da6a3ce929d0e0e4736
         type: string
     type: object
+  cpcpersonModels.DetailInfo:
+    properties:
+      advisor:
+        description: Advisor 是导师姓名。
+        example: 虚构导师甲
+        type: string
+      arrival_month:
+        description: ArrivalMonth 是来校年月，未填写时为空。
+        example: 2026-09
+        type: string
+      birth_date:
+        description: BirthDate 是关联学生的出生日期，无法从身份证号解析时为空。
+        example: "2000-01-02"
+        maxLength: 10
+        type: string
+      can_delete:
+        description: CanDelete 表示当前账号同时具备删除权限及此人员的删除范围。
+        example: false
+        type: boolean
+      can_review_timeline_transfer:
+        description: CanReviewTimelineTransfer 表示具有此人员的转移审核权限及支部范围。
+        example: false
+        type: boolean
+      can_update:
+        description: CanUpdate 表示当前账号同时具备编辑权限及此人员的编辑范围。
+        example: true
+        type: boolean
+      class_name:
+        description: ClassName 是班级。
+        example: 2026级一班
+        type: string
+      created_at:
+        description: CreatedAt 是记录创建时间。
+        example: "2026-11-06T00:00:00Z"
+        type: string
+      education_level:
+        description: EducationLevel 是学历。
+        example: 硕士
+        type: string
+      ethnicity:
+        description: Ethnicity 是民族。
+        example: 汉族
+        type: string
+      gender:
+        description: Gender 是性别。
+        example: 女
+        type: string
+      grade:
+        description: Grade 是年级。
+        example: 2026级
+        type: string
+      id:
+        description: ID 是党建人员记录编号。
+        example: 1
+        type: integer
+      identity_number:
+        description: IdentityNumber 是关联学生的身份证号。
+        example: 00000020000102001X
+        maxLength: 18
+        type: string
+      major:
+        description: Major 是专业。
+        example: 虚构专业
+        type: string
+      name:
+        description: Name 是由学生信息维护的姓名。
+        example: 虚构学生甲
+        type: string
+      party_branch_id:
+        description: PartyBranchID 是规则自动确定的必填党支部编号，不接受客户端写入。
+        example: 1
+        type: integer
+      party_branch_name:
+        description: PartyBranchName 是自动确定的所属党支部全称。
+        example: 中共示例支部委员会
+        type: string
+      party_branch_secretaries:
+        description: PartyBranchSecretaries 是同空间同支部内党内职务为“党支部书记”的人员姓名，无匹配时为空数组。
+        example:
+        - 虚构学生乙
+        items:
+          type: string
+        type: array
+      party_branch_short_name:
+        description: PartyBranchShortName 是自动确定的所属党支部简称。
+        example: 示例支部
+        type: string
+      party_position:
+        description: PartyPosition 是可自定义的党内职务，最多 64 字符，空字符串表示未填写。
+        example: 组织委员
+        maxLength: 64
+        type: string
+      phone:
+        description: Phone 是联系电话。
+        example: 虚构电话
+        type: string
+      previous_graduation_month:
+        description: PreviousGraduationMonth 是既往毕（肄）业年月，未填写时为空。
+        example: 2026-06
+        type: string
+      previous_school_or_employer:
+        description: PreviousSchoolOrEmployer 是毕（肄）业学校及单位。
+        example: 虚构大学
+        type: string
+      revision:
+        description: Revision 是修改及删除使用的并发版本。
+        example: 1
+        type: integer
+      stage:
+        description: Stage 是发展阶段的固定英文代码。
+        example: applicant
+        type: string
+      status:
+        description: Status 是自定义的党建人员状态，最多 8 字符，新增省略或留空时默认为在编。
+        example: 在编
+        maxLength: 8
+        type: string
+      student_id:
+        description: StudentID 是当前空间学生编号，新增必填，编辑时不得更换。
+        example: 1
+        type: integer
+      student_no:
+        description: StudentNo 是由学生信息维护的学号。
+        example: S20260001
+        type: string
+      student_status:
+        description: StudentStatus 是学生状态，与党建发展阶段独立。
+        example: 在籍
+        type: string
+      timeline_completed:
+        description: TimelineCompleted 是已完成节点数量。
+        example: 1
+        type: integer
+      timeline_pending:
+        description: TimelinePending 是待处理节点数量。
+        example: 3
+        type: integer
+      timeline_skipped:
+        description: TimelineSkipped 是已跳过节点数量，和已完成节点一起计入已处理进度。
+        example: 1
+        type: integer
+      timeline_status:
+        description: TimelineStatus 是 normal（正常）、abnormal（异常）或 transferring（转移中）。
+        example: normal
+        type: string
+        x-nullable: true
+      timeline_template_id:
+        description: TimelineTemplateID 是绑定的时间线模板编号，新增必填，存量未绑定人员可为空。
+        example: 1
+        type: integer
+        x-nullable: true
+      timeline_template_name:
+        description: TimelineTemplateName 是已绑定模板名称，未绑定时为空。
+        example: 发展工作时间线
+        type: string
+      timeline_transfer_target_id:
+        description: TimelineTransferTargetID 是待审核转移的目标模板编号，无待审核转移时为 null。
+        example: 2
+        type: integer
+        x-nullable: true
+      updated_at:
+        description: UpdatedAt 是记录修改时间。
+        example: "2026-11-06T00:00:00Z"
+        type: string
+    type: object
+  cpcpersonModels.DetailResponse:
+    properties:
+      data:
+        allOf:
+        - $ref: '#/definitions/cpcpersonModels.DetailInfo'
+        description: Data 是接口业务数据，结构由具体接口定义。
+        x-nullable: true
+      error_msg:
+        description: ErrorMsg 是简体中文错误说明；请求成功时为空字符串。
+        example: ""
+        type: string
+      trace:
+        description: Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。
+        example: 4bf92f3577b34da6a3ce929d0e0e4736
+        type: string
+    type: object
   cpcpersonModels.Field:
     properties:
       example:
@@ -10717,7 +10898,7 @@ paths:
       tags:
       - 党建人员
     get:
-      description: 要求人员详情权限及读取范围，范围外对象统一返回不存在或不可操作。
+      description: 要求人员详情权限及读取范围，返回关联学生的出生日期和身份证号，范围外对象统一返回不存在或不可操作。
       parameters:
       - description: 工作空间编号
         in: path
@@ -10735,7 +10916,7 @@ paths:
         "200":
           description: 审计持久化后的详情
           schema:
-            $ref: '#/definitions/cpcpersonModels.InfoResponse'
+            $ref: '#/definitions/cpcpersonModels.DetailResponse'
         "404":
           description: 人员不存在或不可操作
           schema:

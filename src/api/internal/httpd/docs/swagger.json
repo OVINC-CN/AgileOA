@@ -5276,7 +5276,7 @@
         },
         "/v1/workspaces/{workspace_id}/cpc-people/{id}": {
             "get": {
-                "description": "要求人员详情权限及读取范围，范围外对象统一返回不存在或不可操作。",
+                "description": "要求人员详情权限及读取范围，返回关联学生的出生日期和身份证号，范围外对象统一返回不存在或不可操作。",
                 "produces": [
                     "application/json"
                 ],
@@ -5304,7 +5304,7 @@
                     "200": {
                         "description": "审计持久化后的详情",
                         "schema": {
-                            "$ref": "#/definitions/cpcpersonModels.InfoResponse"
+                            "$ref": "#/definitions/cpcpersonModels.DetailResponse"
                         }
                     },
                     "404": {
@@ -16620,6 +16620,237 @@
                     "items": {
                         "$ref": "#/definitions/cpcpersonModels.Candidate"
                     },
+                    "x-nullable": true
+                },
+                "error_msg": {
+                    "description": "ErrorMsg 是简体中文错误说明；请求成功时为空字符串。",
+                    "type": "string",
+                    "example": ""
+                },
+                "trace": {
+                    "description": "Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。",
+                    "type": "string",
+                    "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+            }
+        },
+        "cpcpersonModels.DetailInfo": {
+            "type": "object",
+            "properties": {
+                "advisor": {
+                    "description": "Advisor 是导师姓名。",
+                    "type": "string",
+                    "example": "虚构导师甲"
+                },
+                "arrival_month": {
+                    "description": "ArrivalMonth 是来校年月，未填写时为空。",
+                    "type": "string",
+                    "example": "2026-09"
+                },
+                "birth_date": {
+                    "description": "BirthDate 是关联学生的出生日期，无法从身份证号解析时为空。",
+                    "type": "string",
+                    "maxLength": 10,
+                    "example": "2000-01-02"
+                },
+                "can_delete": {
+                    "description": "CanDelete 表示当前账号同时具备删除权限及此人员的删除范围。",
+                    "type": "boolean",
+                    "example": false
+                },
+                "can_review_timeline_transfer": {
+                    "description": "CanReviewTimelineTransfer 表示具有此人员的转移审核权限及支部范围。",
+                    "type": "boolean",
+                    "example": false
+                },
+                "can_update": {
+                    "description": "CanUpdate 表示当前账号同时具备编辑权限及此人员的编辑范围。",
+                    "type": "boolean",
+                    "example": true
+                },
+                "class_name": {
+                    "description": "ClassName 是班级。",
+                    "type": "string",
+                    "example": "2026级一班"
+                },
+                "created_at": {
+                    "description": "CreatedAt 是记录创建时间。",
+                    "type": "string",
+                    "example": "2026-11-06T00:00:00Z"
+                },
+                "education_level": {
+                    "description": "EducationLevel 是学历。",
+                    "type": "string",
+                    "example": "硕士"
+                },
+                "ethnicity": {
+                    "description": "Ethnicity 是民族。",
+                    "type": "string",
+                    "example": "汉族"
+                },
+                "gender": {
+                    "description": "Gender 是性别。",
+                    "type": "string",
+                    "example": "女"
+                },
+                "grade": {
+                    "description": "Grade 是年级。",
+                    "type": "string",
+                    "example": "2026级"
+                },
+                "id": {
+                    "description": "ID 是党建人员记录编号。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "identity_number": {
+                    "description": "IdentityNumber 是关联学生的身份证号。",
+                    "type": "string",
+                    "maxLength": 18,
+                    "example": "00000020000102001X"
+                },
+                "major": {
+                    "description": "Major 是专业。",
+                    "type": "string",
+                    "example": "虚构专业"
+                },
+                "name": {
+                    "description": "Name 是由学生信息维护的姓名。",
+                    "type": "string",
+                    "example": "虚构学生甲"
+                },
+                "party_branch_id": {
+                    "description": "PartyBranchID 是规则自动确定的必填党支部编号，不接受客户端写入。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "party_branch_name": {
+                    "description": "PartyBranchName 是自动确定的所属党支部全称。",
+                    "type": "string",
+                    "example": "中共示例支部委员会"
+                },
+                "party_branch_secretaries": {
+                    "description": "PartyBranchSecretaries 是同空间同支部内党内职务为“党支部书记”的人员姓名，无匹配时为空数组。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "虚构学生乙"
+                    ]
+                },
+                "party_branch_short_name": {
+                    "description": "PartyBranchShortName 是自动确定的所属党支部简称。",
+                    "type": "string",
+                    "example": "示例支部"
+                },
+                "party_position": {
+                    "description": "PartyPosition 是可自定义的党内职务，最多 64 字符，空字符串表示未填写。",
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "组织委员"
+                },
+                "phone": {
+                    "description": "Phone 是联系电话。",
+                    "type": "string",
+                    "example": "虚构电话"
+                },
+                "previous_graduation_month": {
+                    "description": "PreviousGraduationMonth 是既往毕（肄）业年月，未填写时为空。",
+                    "type": "string",
+                    "example": "2026-06"
+                },
+                "previous_school_or_employer": {
+                    "description": "PreviousSchoolOrEmployer 是毕（肄）业学校及单位。",
+                    "type": "string",
+                    "example": "虚构大学"
+                },
+                "revision": {
+                    "description": "Revision 是修改及删除使用的并发版本。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "stage": {
+                    "description": "Stage 是发展阶段的固定英文代码。",
+                    "type": "string",
+                    "example": "applicant"
+                },
+                "status": {
+                    "description": "Status 是自定义的党建人员状态，最多 8 字符，新增省略或留空时默认为在编。",
+                    "type": "string",
+                    "maxLength": 8,
+                    "example": "在编"
+                },
+                "student_id": {
+                    "description": "StudentID 是当前空间学生编号，新增必填，编辑时不得更换。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "student_no": {
+                    "description": "StudentNo 是由学生信息维护的学号。",
+                    "type": "string",
+                    "example": "S20260001"
+                },
+                "student_status": {
+                    "description": "StudentStatus 是学生状态，与党建发展阶段独立。",
+                    "type": "string",
+                    "example": "在籍"
+                },
+                "timeline_completed": {
+                    "description": "TimelineCompleted 是已完成节点数量。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "timeline_pending": {
+                    "description": "TimelinePending 是待处理节点数量。",
+                    "type": "integer",
+                    "example": 3
+                },
+                "timeline_skipped": {
+                    "description": "TimelineSkipped 是已跳过节点数量，和已完成节点一起计入已处理进度。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "timeline_status": {
+                    "description": "TimelineStatus 是 normal（正常）、abnormal（异常）或 transferring（转移中）。",
+                    "type": "string",
+                    "x-nullable": true,
+                    "example": "normal"
+                },
+                "timeline_template_id": {
+                    "description": "TimelineTemplateID 是绑定的时间线模板编号，新增必填，存量未绑定人员可为空。",
+                    "type": "integer",
+                    "x-nullable": true,
+                    "example": 1
+                },
+                "timeline_template_name": {
+                    "description": "TimelineTemplateName 是已绑定模板名称，未绑定时为空。",
+                    "type": "string",
+                    "example": "发展工作时间线"
+                },
+                "timeline_transfer_target_id": {
+                    "description": "TimelineTransferTargetID 是待审核转移的目标模板编号，无待审核转移时为 null。",
+                    "type": "integer",
+                    "x-nullable": true,
+                    "example": 2
+                },
+                "updated_at": {
+                    "description": "UpdatedAt 是记录修改时间。",
+                    "type": "string",
+                    "example": "2026-11-06T00:00:00Z"
+                }
+            }
+        },
+        "cpcpersonModels.DetailResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "Data 是接口业务数据，结构由具体接口定义。",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/cpcpersonModels.DetailInfo"
+                        }
+                    ],
                     "x-nullable": true
                 },
                 "error_msg": {
