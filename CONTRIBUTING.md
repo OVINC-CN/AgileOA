@@ -283,6 +283,7 @@ COS 和 STS 协议位于 [tencentcos](src/api/internal/apis/tencentcos/)。
 待完成记录保存在 `student_avatar_uploads`，完成前保留旧头像。前端使用公共文件按钮，
 预览由 [file-preview.ts](src/web/src/lib/file-preview.ts) 识别类型，
 [attachment-preview.ts](src/web/src/lib/attachment-preview.ts) 按需加载 Flyfish 渲染器。
+Flyfish 的 HTML 清理器使用 [pnpm 配置](src/web/pnpm-workspace.yaml) 覆盖受影响的 DOMPurify 版本。
 每次打开预览时调用下载接口完成鉴权和审计，再按 CDN 响应缓存头读取正文。
 预览与下载使用同一个 File。分页 Word、PowerPoint 和 PDF 默认适应整页，连续排版的旧版 Word 适应宽度。Excel 按视口宽度适度缩小，上限为原始比例。图片按视口缩放。
 Vite 将 Flyfish 运行资源、资源清单及许可文件作为一组发布到
