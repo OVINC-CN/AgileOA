@@ -131,6 +131,15 @@ type Info struct {
 	UpdatedAt time.Time `json:"updated_at" example:"2026-11-06T00:00:00Z"`
 }
 
+// DetailInfo 是人员详情及关联学生的只读资料。
+type DetailInfo struct {
+	Info
+	// BirthDate 是关联学生的出生日期，无法从身份证号解析时为空。
+	BirthDate string `json:"birth_date" maxLength:"10" example:"2000-01-02"`
+	// IdentityNumber 是关联学生的身份证号。
+	IdentityNumber string `json:"identity_number" maxLength:"18" example:"00000020000102001X"`
+}
+
 type Query struct {
 	pagination.Query
 	Keyword         string
@@ -228,6 +237,7 @@ type FileData struct {
 }
 
 type InfoResponse struct{ response.Envelope[Info] }
+type DetailResponse struct{ response.Envelope[DetailInfo] }
 type ListResponse struct{ response.Envelope[ListData] }
 type OptionsResponse struct{ response.Envelope[[]Option] }
 type CandidatesResponse struct{ response.Envelope[[]Candidate] }

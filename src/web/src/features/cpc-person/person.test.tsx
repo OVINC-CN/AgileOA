@@ -472,8 +472,9 @@ describe('党建人员', () => {
 
   it('人员视图将姓名固定在首列，点击姓名打开对应的党建人员详情', async () => {
     const detailPath = `/v1/workspaces/${first}/cpc-people/${String(person.id)}`;
+    const detail = { ...person, birth_date: '2000-01-02', identity_number: '00000020000102001X' };
     const fetch = vi.fn((path: string) => {
-      if (path === detailPath) return Promise.resolve(respond(person));
+      if (path === detailPath) return Promise.resolve(respond(detail));
       if (path.includes('/options?')) return Promise.resolve(respond([]));
       return Promise.resolve(
         respond({
@@ -521,6 +522,14 @@ describe('党建人员', () => {
     const details = within(drawer);
     const fields = details.getAllByRole('term').map((field) => field.textContent);
     expect(fields.slice(2, 5)).toEqual(['所属党支部', '支部书记', '党内职务']);
+    const contactIndex = fields.indexOf('联系电话');
+    expect(fields.slice(contactIndex, contactIndex + 3)).toEqual([
+      '联系电话',
+      '出生日期',
+      '身份证号',
+    ]);
+    expect(details.getByText(detail.birth_date)).toBeVisible();
+    expect(details.getByText(detail.identity_number)).toBeVisible();
     expect(details.getByText(person.party_branch_short_name)).toBeVisible();
     expect(details.queryByText(person.party_branch_name)).not.toBeInTheDocument();
     expect(details.getByText('虚构书记三、虚构书记乙')).toBeVisible();

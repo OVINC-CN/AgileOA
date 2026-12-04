@@ -29,6 +29,7 @@ import {
   exportPeople,
   type Person,
   personDetailOptions,
+  type PersonDetails,
   personFilterParams,
   type PersonFilters,
   personKey,
@@ -73,7 +74,7 @@ function PersonWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: Wo
   const isTimeline = activeView === 'timeline';
   const [filters, setFilters] = useState<PersonFilters>(defaultFilters);
   const [editing, setEditing] = useState<Person | null | undefined>();
-  const [detail, setDetail] = useState<Person | null>(null);
+  const [detail, setDetail] = useState<PersonDetails | null>(null);
   const [transfer, setTransfer] = useState(false);
   const peoplePagination = useTablePagination();
   const client = useQueryClient();
@@ -135,7 +136,7 @@ function PersonWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: Wo
   );
   const openDetail = (id: number, key: string) => {
     void read.run(key, async () => {
-      const person = await client.query({ ...personDetailOptions(workspaceID, id), staleTime: 0 });
+      const person = await client.query(personDetailOptions(workspaceID, id));
       setDetail(person);
     });
   };

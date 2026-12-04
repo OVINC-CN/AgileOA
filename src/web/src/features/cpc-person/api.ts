@@ -77,6 +77,10 @@ export const personSchema = inputSchema.extend(studentSchema.shape).extend({
   created_at: z.iso.datetime({ offset: true }),
   updated_at: z.iso.datetime({ offset: true }),
 });
+const personDetailSchema = personSchema.extend({
+  birth_date: z.union([z.iso.date(), z.literal('')]),
+  identity_number: z.string().max(18),
+});
 const listSchema = z.object({
   items: z.array(personSchema),
   total: z.number().int().nonnegative(),
@@ -97,6 +101,7 @@ const fileSchema = spreadsheetFileSchema.extend({
   filename: z.enum(['cpc-people.xlsx', 'cpc-people-full.xlsx', 'cpc-people-template.xlsx']),
 });
 export type Person = z.infer<typeof personSchema>;
+export type PersonDetails = z.infer<typeof personDetailSchema>;
 export type PersonInput = z.infer<typeof inputSchema>;
 export type Candidate = z.infer<typeof candidateSchema>;
 export type StudentInfo = z.infer<typeof studentSchema>;
@@ -194,7 +199,10 @@ export const personListOptions = (
 export const personDetailOptions = (workspaceID: string, id: number) =>
   queryOptions({
     queryKey: [...personKey(workspaceID), 'detail', id],
-    queryFn: ({ signal }) => apiGet(`${base(workspaceID)}/${String(id)}`, personSchema, signal),
+    queryFn: ({ signal }) =>
+      apiGet(`${base(workspaceID)}/${String(id)}`, personDetailSchema, signal),
+    gcTime: 0,
+    staleTime: 0,
     retry: false,
   });
 export const personOptions = (workspaceID: string, field: string) =>

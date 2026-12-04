@@ -294,13 +294,14 @@ func TestPersonScopeAndAtomicRecalculation(t *testing.T) {
 	branchA := branch(workspaceID, first.user.ID, "虚构甲支部", `["x","y"]`)
 	branchB := branch(workspaceID, second.user.ID, "虚构乙支部", `["x"]`)
 	branch(otherWorkspace, manager.user.ID, "虚构其他空间支部", `["x","y"]`)
+	const identityNumber = "00000020000102001X"
 	student := func(number, major string) uint64 {
 		values := []studentModels.FieldValue{}
 		for _, field := range studentConstants.Fields {
 			if field.Group == studentConstants.Sensitive {
 				value := ""
 				if field.Key == "identity_number" {
-					value = "00000020000102001X"
+					value = identityNumber
 				}
 				values = append(values, studentModels.FieldValue{Field: field.Key, Value: value})
 			}
@@ -356,6 +357,19 @@ func TestPersonScopeAndAtomicRecalculation(t *testing.T) {
 	}
 	if personX.Status != "在编" || personY.Status != "在编" {
 		t.Fatal("新增人员未使用默认在编状态")
+	}
+	detailPath := fmt.Sprintf("%s/%d", base, personY.ID)
+	detail := personRequest[cpcpersonModels.DetailInfo](
+		t,
+		server,
+		first,
+		"GET",
+		detailPath,
+		nil,
+		200,
+	)
+	if detail.BirthDate != "2000-01-02" || detail.IdentityNumber != identityNumber {
+		t.Fatal("有人员详情权限的书记应能查看自己支部人员的出生日期和身份证号")
 	}
 	assertPersonTimelines(
 		t,

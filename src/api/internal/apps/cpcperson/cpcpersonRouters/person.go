@@ -59,12 +59,12 @@ func List(c echo.Context) error {
 
 // Detail 读取范围内的人员详情。
 // @Summary 党建人员详情
-// @Description 要求人员详情权限及读取范围，范围外对象统一返回不存在或不可操作。
+// @Description 要求人员详情权限及读取范围，返回关联学生的出生日期和身份证号，范围外对象统一返回不存在或不可操作。
 // @Tags 党建人员
 // @Produce json
 // @Param workspace_id path string true "工作空间编号"
 // @Param id path int true "党建人员记录编号"
-// @Success 200 {object} cpcpersonModels.InfoResponse "审计持久化后的详情"
+// @Success 200 {object} cpcpersonModels.DetailResponse "审计持久化后的详情"
 // @Failure 404 {object} accessModels.EmptyResponse "人员不存在或不可操作"
 // @Router /v1/workspaces/{workspace_id}/cpc-people/{id} [get]
 func Detail(c echo.Context) error {
