@@ -8,6 +8,8 @@ overrides:
   'exceljs>uuid': 11.1.1
   # COS SDK 源码入口使用已修复的 XML 解析器版本。
   'cos-js-sdk-v5>fast-xml-parser': 5.12.1
+  # Flyfish 固定了受 GHSA-hrxw-jjj6-2g2j 影响的版本，统一升级 HTML 清理器。
+  'dompurify@<3.5.0': 3.5.1
 
 patchedDependencies:
   # 兼容 minimatch 11 移除的 makeRe。上游发布修复后移除此补丁。
