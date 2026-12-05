@@ -135,9 +135,10 @@ const avatarUploadSchema = z.object({
   revision: z.number().int().positive(),
 });
 export type AvatarUpload = z.infer<typeof avatarUploadSchema>;
+const avatarURLSchema = z.union([z.literal(''), z.url({ protocol: /^https$/ })]);
 export const studentDetailSchema = studentSchema.extend({
   avatar_uploads: z.array(avatarUploadSchema).default([]),
-  avatar_url: z.union([z.literal(''), z.url({ protocol: /^https$/ })]),
+  avatar_url: avatarURLSchema,
   off_campus_details: offCampusValuesSchema.optional(),
 });
 export type Student = z.infer<typeof studentSchema>;
@@ -183,8 +184,10 @@ export const emptyStudent: StudentInput = {
   guardian2_relationship: '',
   guardian2_phone: '',
 };
+const studentListItemSchema = studentSchema.extend({ avatar_url: avatarURLSchema.default('') });
+export type StudentListItem = z.infer<typeof studentListItemSchema>;
 const listSchema = z.object({
-  items: z.array(studentSchema),
+  items: z.array(studentListItemSchema),
   total: z.number().int().nonnegative(),
   page: z.number().int().positive(),
   page_size: z.number().int().positive(),

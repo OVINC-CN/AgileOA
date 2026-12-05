@@ -6368,6 +6368,10 @@ definitions:
         example: 2026-09
         maxLength: 7
         type: string
+      avatar_url:
+        description: AvatarURL 是短时 CDN 头像链接，无可用头像时为空。
+        example: https://cdn.example.com/avatar.png?eo-sign=...
+        type: string
       bed:
         description: Bed 是床位号，最多 16 个字符。
         example: "1"
@@ -6546,7 +6550,7 @@ definitions:
   studentModels.ListData:
     properties:
       items:
-        description: Items 是本页学生基础信息，空结果为数组。
+        description: Items 是本页学生基础信息和可用头像链接，空结果为数组。
         items:
           $ref: '#/definitions/studentModels.Info'
         type: array
@@ -17355,7 +17359,7 @@ paths:
       - 学生服务
   /v1/workspaces/{workspace_id}/students:
     get:
-      description: 按学生编号倒序分页，返回固定基础字段，不包含敏感信息；按敏感字段筛选时需要处理敏感信息权限。
+      description: 按学生编号倒序分页，返回固定基础字段和短时头像链接，不包含敏感信息；按敏感字段筛选时需要处理敏感信息权限。
       parameters:
       - description: 工作空间编号
         in: path

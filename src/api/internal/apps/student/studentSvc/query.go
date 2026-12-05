@@ -14,9 +14,10 @@ import (
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentConstants"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/student/studentModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/config"
+	"github.com/OVINC-CN/AgileOA/src/api/internal/storage"
 )
 
-// List 只输出基础字段，涉及敏感字段的筛选额外校验处理敏感信息权限。
+// List 返回学生基础字段和短时头像链接，涉及敏感字段的筛选额外校验处理敏感信息权限。
 func List(
 	ctx context.Context,
 	workspaceID string,
@@ -27,6 +28,7 @@ func List(
 		Page:     query.Page,
 		PageSize: query.PageSize,
 	}
+	var records []studentModels.BasicRecord
 	event := queryEvent(workspaceID, query)
 	err := accessUtils.Workspace(ctx, workspaceID, accessConstants.StudentList, event,
 		func(tx *gorm.DB, principal accessModels.Principal, event *auditModels.Event) error {
@@ -38,7 +40,6 @@ func List(
 				return err
 			}
 			// 按基础记录选列，再转换为对外响应。
-			var records []studentModels.BasicRecord
 			if err := scope.Session(&gorm.Session{QueryFields: true}).
 				Order("s.id DESC").
 				Offset((query.Page - 1) * query.PageSize).
@@ -47,13 +48,22 @@ func List(
 			}
 			for _, record := range records {
 				result.Items = append(result.Items, studentInfo(record))
-			}
-			for _, item := range result.Items {
-				event.ReturnedIDs = append(event.ReturnedIDs, strconv.FormatUint(item.ID, 10))
+				event.ReturnedIDs = append(event.ReturnedIDs, strconv.FormatUint(record.ID, 10))
 			}
 			event.ReturnedCount = int64(len(result.Items))
 			return nil
 		})
+
+	// 审计提交后签发；整页共享缓存读取时限，Redis 不可用时按需签发。
+	if err == nil && storage.Enabled() && len(records) > 0 {
+		signingCtx, cancel := context.WithTimeout(ctx, config.Config.Redis.ReadTimeout)
+		defer cancel()
+		for i, record := range records {
+			if record.Avatar != "" {
+				result.Items[i].AvatarURL = storage.SignedCDNURL(signingCtx, record.Avatar)
+			}
+		}
+	}
 	return result, err
 }
 

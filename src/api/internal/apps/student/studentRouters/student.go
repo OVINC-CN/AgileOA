@@ -18,7 +18,7 @@ import (
 
 // List 学生基本信息明细表。
 // @Summary 学生基本信息明细表
-// @Description 按学生编号倒序分页，返回固定基础字段，不包含敏感信息；按敏感字段筛选时需要处理敏感信息权限。
+// @Description 按学生编号倒序分页，返回固定基础字段和短时头像链接，不包含敏感信息；按敏感字段筛选时需要处理敏感信息权限。
 // @Tags 学生信息
 // @Produce json
 // @Param workspace_id path string true "工作空间编号"

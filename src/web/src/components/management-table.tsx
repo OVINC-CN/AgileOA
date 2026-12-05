@@ -43,7 +43,12 @@ interface Props<T> {
   pinnedColumn?: string;
   pinnedEndColumn?: string;
   primaryColumn?:
-    { id: string; getAction: (record: T) => PrimaryColumnAction | undefined } | undefined;
+    | {
+        id: string;
+        getAction: (record: T) => PrimaryColumnAction | undefined;
+        renderPrefix?: (record: T) => ReactNode;
+      }
+    | undefined;
   rowActions?: (record: T) => ReactNode;
 }
 
@@ -62,18 +67,20 @@ const primaryColumnWidth = 'max-w-[min(8rem,33vw)] sm:max-w-64';
 function PrimaryColumnCell({
   label,
   action,
+  prefix,
 }: {
   label: string;
   action: PrimaryColumnAction | undefined;
+  prefix?: ReactNode;
 }) {
   const text = (
     <span data-tooltip-overflow className="min-w-0 truncate group-aria-busy:opacity-35">
       {label}
     </span>
   );
-  const buttonClass = cn(primaryColumnWidth, 'px-0');
+  const buttonClass = cn(primaryColumnWidth, 'min-w-0 px-0', prefix ? 'shrink' : undefined);
 
-  return (
+  const name = (
     <Tooltip content={label} onlyOverflow>
       {action === undefined ? (
         <span className={cn(primaryColumnWidth, 'block truncate')}>{label}</span>
@@ -102,6 +109,14 @@ function PrimaryColumnCell({
         </Button>
       )}
     </Tooltip>
+  );
+  return prefix ? (
+    <div className={cn(primaryColumnWidth, 'flex w-fit items-center gap-2')}>
+      {prefix}
+      {name}
+    </div>
+  ) : (
+    name
   );
 }
 
@@ -196,6 +211,7 @@ export function ManagementTable<T>({
                       <PrimaryColumnCell
                         label={formatValue(cell.getValue<string | number | boolean | null>())}
                         action={primaryColumn.getAction(row.original)}
+                        prefix={primaryColumn.renderPrefix?.(row.original)}
                       />
                     ) : rowActions && endPinnedColumns.includes(cell.column.id) ? (
                       rowActions(row.original)

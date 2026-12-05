@@ -34,11 +34,13 @@ import {
   type Student,
   type StudentFilters,
   studentKey,
+  type StudentListItem,
   studentListOptions,
   studentStatisticsOptions,
 } from '@/features/student/api';
 import { StudentFilterSelect } from '@/features/student/field-input';
 import { politicalStatusLabel, sensitiveAction, studentFields } from '@/features/student/fields';
+import { StudentAvatar } from '@/features/student/student-avatar';
 import { StudentChart } from '@/features/student/student-chart';
 import { StudentDetailDrawer } from '@/features/student/student-detail-drawer';
 import { StudentEditor } from '@/features/student/student-editor';
@@ -50,7 +52,7 @@ import { formatIdentity, formatValue } from '@/lib/format';
 import { useTablePagination } from '@/lib/pagination';
 import { recordTimeColumns } from '@/lib/record-time-columns';
 
-const empty: Student[] = [];
+const empty: StudentListItem[] = [];
 const studentDetailParam = 'student_id';
 const enrolledStatus = { value: '在籍', label: '在籍' };
 const defaultFilters: StudentFilters = { keyword: '', status: [enrolledStatus.value] };
@@ -186,7 +188,7 @@ export function StudentPage({
       </div>
     );
   };
-  const columns: ColumnDef<Student>[] = [
+  const columns: ColumnDef<StudentListItem>[] = [
     { accessorKey: 'name', header: '姓名' },
     { accessorKey: 'student_no', header: '学号' },
     { accessorKey: 'grade', header: '年级' },
@@ -207,7 +209,7 @@ export function StudentPage({
     { accessorKey: 'building', header: '宿舍楼' },
     { accessorKey: 'room', header: '宿舍号' },
     { accessorKey: 'phone', header: '电话' },
-    ...recordTimeColumns<Student>((record) => record),
+    ...recordTimeColumns<StudentListItem>((record) => record),
     { id: 'operations', header: '操作' },
   ];
   const selectors = studentFields.filter((field) => field.enumerable);
@@ -495,6 +497,9 @@ export function StudentPage({
                       ariaLabel: `查看 ${formatIdentity(student.name, student.student_no)} 的详情`,
                     }
                   : undefined,
+              renderPrefix: (student) => (
+                <StudentAvatar name={student.name} src={student.avatar_url} compact />
+              ),
             }}
             rowActions={renderActions}
             columns={columns}
