@@ -116,6 +116,8 @@ type Info struct {
 	// ID 是学生记录编号，仅在指定工作空间中使用。
 	ID uint64 `json:"id" example:"1"`
 	Input
+	// AvatarURL 是短时 CDN 头像链接，无可用头像时为空。
+	AvatarURL string `json:"avatar_url" example:"https://cdn.example.com/avatar.png?eo-sign=..."`
 	// Revision 是当前并发校验版本。
 	Revision uint64 `json:"revision" example:"1"`
 	// CreatedAt 是 UTC 创建时间。
@@ -129,8 +131,6 @@ type DetailData struct {
 	Info
 	// AvatarUploads 是需要显式清理的待完成或待删除头像，不包含凭据和对象键。
 	AvatarUploads []attachmentModels.Info `json:"avatar_uploads"`
-	// AvatarURL 是短时 CDN 头像链接，无可用头像时为空。
-	AvatarURL string `json:"avatar_url" example:"https://cdn.example.com/avatar.png?eo-sign=..."`
 	// OffCampusDetails 是校外住宿明细，仅校外住宿学生返回，未填写的字段为空字符串。
 	OffCampusDetails *OffCampusValues `json:"off_campus_details,omitempty"`
 }
@@ -177,7 +177,7 @@ type ListQuery struct {
 
 // ListData 是不含隐私字段的分页明细。
 type ListData struct {
-	// Items 是本页学生基础信息，空结果为数组。
+	// Items 是本页学生基础信息和可用头像链接，空结果为数组。
 	Items []Info `json:"items"`
 	// Total 是筛选后的学生总数。
 	Total int64 `json:"total" example:"20"`

@@ -210,6 +210,10 @@ Drawer 默认在底部提供「关闭」。使用 `dismissLabel` 设置退出按
 关闭和取消按钮统一使用公共 `Button` 的 `cancel` 样式，启用及悬停时背景透明。
 
 学生信息列表将姓名固定在左侧首列，学号紧随其后。有详情权限时，点击姓名打开学生详情抽屉。
+姓名左侧复用 [StudentAvatar](src/web/src/features/student/student-avatar.tsx)，头像等比裁切铺满，无可用头像时显示姓名首字。
+列表、详情和编辑中的头像共用就近弹出的图片预览，图片长边最多为 196px，空间不足时等比缩小。
+点击头像可打开或关闭预览，点击外部和 Escape 也可关闭。
+列表接口在 `student.list` 权限复核及审计提交后返回当前页的短时头像链接。
 学生档案的编辑与详情通过 [studentRecordTabs](src/web/src/features/student/fields.ts)
 共用学籍资料、联系住宿、敏感信息三个分区。敏感分区仅向有处理权限的用户开放，
 进入详情的敏感分区时自动读取并展示原始值。

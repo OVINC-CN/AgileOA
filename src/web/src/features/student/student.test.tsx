@@ -104,6 +104,7 @@ function mockAPI(
   actions: string[],
   accommodationType = student.accommodation_type,
   includeOffCampusDetails = true,
+  includeListAvatar = false,
 ) {
   const calls: { url: string; options: RequestInit }[] = [];
   let currentAvatarURL = avatarURL;
@@ -127,7 +128,14 @@ function mockAPI(
       calls.push({ url, options });
       let data: unknown = {
         ...listing(),
-        items: [{ ...student, revision, accommodation_type: accommodationType }],
+        items: [
+          {
+            ...student,
+            revision,
+            accommodation_type: accommodationType,
+            avatar_url: includeListAvatar ? currentAvatarURL : '',
+          },
+        ],
       };
       if (url === `/v1/workspaces/${first}`) data = { workspace, actions };
       else if (url.includes('/statistics?')) data = counts;
@@ -204,6 +212,7 @@ function renderWorkspace(query: Record<string, string> = {}, hash = '') {
   );
   return router;
 }
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -252,6 +261,58 @@ describe('学生出生日期与头像', () => {
 });
 
 describe('工作空间学生信息', () => {
+  it('有列表权限即可在姓名左侧预览头像，读取失败时显示姓名首字', async () => {
+    const calls = mockAPI(['student.list'], undefined, undefined, true);
+    const router = renderWorkspace();
+    const user = userEvent.setup();
+    const name = await screen.findByText(student.name);
+    const image = screen.getByRole('img', { name: `${student.name}的头像` });
+    const trigger = screen.getByRole('button', { name: `预览${student.name}的头像` });
+    expect(name.previousElementSibling).toBe(trigger);
+    expect(image).toHaveAttribute('src', avatarURL);
+    expect(image).toHaveClass('object-cover');
+    Object.defineProperties(image, {
+      naturalWidth: { value: 480 },
+      naturalHeight: { value: 640 },
+    });
+    fireEvent.load(image);
+    await waitFor(() => expect(trigger).toBeEnabled());
+    await user.click(trigger);
+    const preview = await screen.findByRole('dialog', { name: '头像预览' });
+    const previewImage = within(preview).getByRole('img', { name: `${student.name}的头像` });
+    expect(previewImage).toHaveAttribute('src', avatarURL);
+    expect(previewImage).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(previewImage.style.width).toContain('min(147px,');
+    expect(previewImage.style.width).toContain('--radix-popover-content-available-height');
+    expect(preview).not.toHaveAttribute('aria-modal', 'true');
+    expect(within(preview).queryByRole('button')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-controls', preview.id);
+    await user.click(screen.getByRole('searchbox', { name: '学号或姓名' }));
+    await waitFor(() => expect(preview).not.toBeInTheDocument());
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.click(trigger);
+    await screen.findByRole('dialog', { name: '头像预览' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: '头像预览' })).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe(`?workspace=${first}`);
+    expect(calls.some(({ url }) => url.endsWith('/students/1'))).toBe(false);
+
+    fireEvent.error(image);
+    expect(await screen.findByText('虚')).toBeVisible();
+    expect(screen.queryByRole('button', { name: `预览${student.name}的头像` })).toBeNull();
+  });
+
+  it('未设置头像时在姓名左侧显示首字，姓名仍可打开详情', async () => {
+    mockAPI(['student.list', 'student.detail']);
+    renderWorkspace();
+    const link = await screen.findByRole('link', { name: /查看 .* 的详情/u });
+    expect(link.previousElementSibling).toHaveTextContent('虚');
+    expect(screen.queryByRole('button', { name: `预览${student.name}的头像` })).toBeNull();
+    await userEvent.click(link);
+    expect(await screen.findByRole('dialog', { name: '学生详情' })).toBeVisible();
+  });
+
   it('首页展示当前日期与时间，工作空间独立显示且系统管理保留在用户菜单', async () => {
     const account = {
       id: 1,
@@ -823,7 +884,8 @@ describe('工作空间学生信息', () => {
     });
     await userEvent.click(dialog.getByRole('button', { name: '预览头像' }));
     const preview = await screen.findByRole('dialog', { name: '头像预览' });
-    await userEvent.click(within(preview).getByRole('button', { name: '关闭预览' }));
+    expect(within(preview).getByRole('img', { name: `${student.name}的头像` })).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: '预览头像' }));
     await waitFor(() => expect(preview).not.toBeInTheDocument());
     const file = new File(['fixture'], '头像.png', { type: 'image/png' });
     expect(dialog.queryByRole('button', { name: '选择文件' })).not.toBeInTheDocument();
