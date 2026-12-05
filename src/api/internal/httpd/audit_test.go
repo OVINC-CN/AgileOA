@@ -46,3 +46,25 @@ func TestAuditSourceComesFromEntryRoute(t *testing.T) {
 		})
 	}
 }
+
+func TestAuditRequestRecordsActualPathAndQuery(t *testing.T) {
+	const path = "/v1/workspaces/w7m2k9p4s6n8c3x5/students/%37"
+	const query = "status=%E5%9C%A8%E7%B1%8D&keyword=A%2bb%26c&status=&raw=%FF"
+	const expectedQuery = "status=在籍&keyword=A%2bb%26c&status=&raw=%FF"
+	request := httptest.NewRequestWithContext(
+		t.Context(), http.MethodGet,
+		path+"?"+query+"&%61pi_token=fixture-token&sign=fixture-signature", nil,
+	)
+	c := echo.New().NewContext(request, httptest.NewRecorder())
+	c.SetPath("/v1/workspaces/:workspace_id/students/:id")
+	handler := auditRequest(func(c echo.Context) error {
+		stored := auditUtils.Request(c.Request().Context())
+		if stored.Method != http.MethodGet || stored.Path != path+"?"+expectedQuery {
+			t.Fatalf("审计请求信息错误：%s %s", stored.Method, stored.Path)
+		}
+		return nil
+	})
+	if err := handler(c); err != nil {
+		t.Fatal(err)
+	}
+}

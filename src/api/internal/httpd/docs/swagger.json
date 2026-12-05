@@ -15838,7 +15838,7 @@
                     "example": "12f8f7ba823d4a8eac12b5db99db71b4"
                 },
                 "extend_data": {
-                    "description": "ExtendData 只保留方法与路由模板。",
+                    "description": "ExtendData 保存方法与请求 URL。",
                     "allOf": [
                         {
                             "$ref": "#/definitions/auditModels.Extend"
@@ -15957,12 +15957,12 @@
                 "method": {
                     "description": "Method 是 HTTP 方法或内部操作方法。",
                     "type": "string",
-                    "example": "PUT"
+                    "example": "GET"
                 },
                 "path": {
-                    "description": "Path 是路由模板，不包含原始查询参数。",
+                    "description": "Path 是实际路径及查询参数，中文直接保存并去除凭据参数。历史记录可能保存路由模板。",
                     "type": "string",
-                    "example": "/v1/workspaces/:workspace_id/students/:id"
+                    "example": "/v1/workspaces/w7m2k9p4s6n8c3x5/students/statistics?status=在籍"
                 }
             }
         },

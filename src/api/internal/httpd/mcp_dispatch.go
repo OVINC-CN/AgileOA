@@ -19,14 +19,16 @@ import (
 
 func mcpQueryHandler(engine *echo.Echo, tool mcpQueryTool) mcp.ToolHandler {
 	return func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		// 沿用外层认证身份与追踪，只派生原接口的审计范围，不发起 HTTP 回环请求。
+		// 沿用外层认证与追踪，独立记录每次工具调用的审计状态。
 		ctx, span := tracing.Tracer.Start(ctx, "mcp."+tool.Tool.Name)
 		defer span.End()
-		ctx = auditUtils.WithOperation(ctx, http.MethodGet, tool.Route)
 		target, err := mcpQueryURL(tool, request.Params.Arguments)
 		if err != nil {
+			outer := auditUtils.Request(ctx)
+			ctx = auditUtils.WithOperation(ctx, outer.Method, outer.Path)
 			return mcpQueryFailure(ctx, tool, http.StatusBadRequest, err.Error()), nil
 		}
+		ctx = auditUtils.WithOperation(ctx, http.MethodGet, auditUtils.RequestURI(target))
 		parent, ok := ctx.Value(mcpRequestKey{}).(*http.Request)
 		if !ok {
 			return mcpQueryFailure(ctx, tool, http.StatusServiceUnavailable,

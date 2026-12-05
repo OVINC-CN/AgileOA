@@ -531,7 +531,7 @@ definitions:
       extend_data:
         allOf:
         - $ref: '#/definitions/auditModels.Extend'
-        description: ExtendData 只保留方法与路由模板。
+        description: ExtendData 保存方法与请求 URL。
       has_sensitive_snapshot:
         description: HasSensitiveSnapshot 表示另有受保护快照，不返回密文、密钥或关联上下文。
         example: false
@@ -617,11 +617,11 @@ definitions:
     properties:
       method:
         description: Method 是 HTTP 方法或内部操作方法。
-        example: PUT
+        example: GET
         type: string
       path:
-        description: Path 是路由模板，不包含原始查询参数。
-        example: /v1/workspaces/:workspace_id/students/:id
+        description: Path 是实际路径及查询参数，中文直接保存并去除凭据参数。历史记录可能保存路由模板。
+        example: /v1/workspaces/w7m2k9p4s6n8c3x5/students/statistics?status=在籍
         type: string
     type: object
   auditModels.ListData:

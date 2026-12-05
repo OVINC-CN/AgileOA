@@ -241,7 +241,7 @@ func containsCredential(value any) bool {
 		// CDN URL 可以记录对象标识，包含签名或认证参数的完整 URL 禁止进入审计。
 		if parsed, err := url.Parse(typed); err == nil {
 			for key := range parsed.Query() {
-				if credentialName(key) {
+				if auditUtils.CredentialName(key) {
 					return true
 				}
 			}
@@ -253,7 +253,7 @@ func containsCredential(value any) bool {
 func credentialField(name string, value any) bool {
 	// 账号密码策略仅保存布尔状态，不能因字段名包含 password 而当作凭据。
 	if name != "password_login_enabled" && name != "password_change_required" {
-		return credentialName(name)
+		return auditUtils.CredentialName(name)
 	}
 	if _, ok := value.(bool); ok {
 		return false
@@ -276,22 +276,6 @@ func credentialField(name string, value any) bool {
 		}
 	}
 	return false
-}
-
-func credentialName(name string) bool {
-	name = strings.ToLower(name)
-	for _, forbidden := range []string{"password", "token", "credential", "secret", "cookie", "authorization", "signature"} {
-		// secretary 表示书记，不能将其中的 secret 子串误判为密钥字段。
-		candidate := name
-		if forbidden == "secret" {
-			candidate = strings.ReplaceAll(candidate, "secretary", "")
-		}
-		if strings.Contains(candidate, forbidden) {
-			return true
-		}
-	}
-	return name == "key" || name == "sig" || name == "session" || name == "apikey" ||
-		strings.HasSuffix(name, "_key")
 }
 
 func diff(before, after auditModels.Snapshot) map[string]auditModels.Change {
