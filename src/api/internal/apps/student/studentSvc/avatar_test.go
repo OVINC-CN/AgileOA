@@ -27,7 +27,7 @@ func TestBasicDetailLoadsSavedAvatar(t *testing.T) {
 	}
 
 	// 详情按空间和学生编号加载已保存的原始对象键，包括早期导入的头像。
-	mock.ExpectQuery(`SELECT .*\bs\.avatar\b.* FROM students AS s `+
+	mock.ExpectQuery("SELECT .*`s`\\.`avatar`.* FROM students AS s "+
 		`WHERE s\.workspace_id = \? AND s\.id = \? LIMIT \?`).
 		WithArgs(workspaceID, studentID, 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "avatar"}).AddRow(studentID, avatarKey))

@@ -41,6 +41,9 @@
 新增资源可从相近业务的 Constants 和 Models 开始。例如：
 [studentConstants](src/api/internal/apps/student/studentConstants/) 定义学生字段目录，
 [projectModels](src/api/internal/apps/project/projectModels/) 分别组织存储、请求和响应模型。
+学生基础列表和详情按 [BasicRecord](src/api/internal/apps/student/studentModels/models.go) 选列，
+响应通过独立模型公开所需字段。
+[transfer.go](src/api/internal/apps/student/studentSvc/transfer.go) 按字段目录生成导入模板和导出列。
 
 数据库维护的时间字段使用只读标记：
 
