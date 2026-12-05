@@ -10,6 +10,7 @@ import { AuditPage } from '@/pages/audit-page';
 
 const workspaceID = 'w7m2k9p4s6n8c3x5';
 const deletedWorkspaceID = 't4f8a2n6k9c3p5s7';
+const requestURL = `/v1/workspaces/${workspaceID}/cpc-people/7?revision=1`;
 const row: AuditRow = {
   id: '9223372036854775810',
   event_id: '12f8f7ba823d4a8eac12b5db99db71b4',
@@ -58,7 +59,7 @@ function renderAudit(keepPending = false, includeRecord = false, rejectAction = 
             instance_origin_data: { party_position: '', revision: 1 },
             instance_data: { party_position: '书记', revision: 2 },
             has_sensitive_snapshot: true,
-            extend_data: { method: 'PUT', path: '/v1/workspaces/:workspace_id/cpc-people/:id' },
+            extend_data: { method: 'PUT', path: requestURL },
           }
         : path.includes('/statistics?')
           ? {
@@ -430,6 +431,9 @@ describe('审计操作筛选', () => {
     expect(detail.getByText(`示例空间（${workspaceID}）`)).toBeInTheDocument();
     expect(detail.getByText('Web')).toBeInTheDocument();
     expect(detail.getByText(row.request_id)).toBeInTheDocument();
+    const request = within(detail.getByRole('region', { name: '请求信息' }));
+    expect(request.getByText('请求 URL')).toBeVisible();
+    expect(request.getByText(requestURL)).toBeVisible();
     expect(detail.getByText('有')).toBeInTheDocument();
     const detailPath = `/v1/system/audit/logs/${row.event_id}?event_date=${row.event_date}`;
     expect(paths.filter((path) => path === detailPath)).toHaveLength(1);

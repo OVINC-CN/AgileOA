@@ -21,15 +21,16 @@ func auditRequest(next echo.HandlerFunc) echo.HandlerFunc {
 			source = auditConstants.SourceMCP
 		}
 
-		// 每个请求生成独立请求 ID，批量业务事件共享该上下文；不记录原始 URL 参数。
-		ctx := auditUtils.WithRequest(c.Request().Context(), auditModels.Request{
-			Method:    c.Request().Method,
-			Path:      c.Path(),
+		// 每个请求生成独立请求 ID，批量业务事件共享真实请求信息。
+		request := c.Request()
+		ctx := auditUtils.WithRequest(request.Context(), auditModels.Request{
+			Method:    request.Method,
+			Path:      auditUtils.RequestURI(request.URL),
 			Source:    source,
 			ClientIP:  c.RealIP(),
-			UserAgent: c.Request().UserAgent(),
+			UserAgent: request.UserAgent(),
 		})
-		c.SetRequest(c.Request().WithContext(ctx))
+		c.SetRequest(request.WithContext(ctx))
 		c.Response().Header().Set(auditConstants.RequestIDHeader, auditUtils.Request(ctx).ID)
 		return next(c)
 	}

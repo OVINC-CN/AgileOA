@@ -133,7 +133,7 @@ export function AuditDetail({
                     ['请求 ID', data.request_id],
                     ['操作来源', data.access_type === 1 ? 'Web' : 'MCP'],
                     ['请求方法', data.extend_data.method],
-                    ['请求路径', data.extend_data.path],
+                    ['请求 URL', data.extend_data.path],
                     ['客户端 IP', data.access_source_ip],
                     ['客户端信息', data.access_user_agent],
                   ]}

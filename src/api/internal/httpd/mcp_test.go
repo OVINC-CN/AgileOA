@@ -307,6 +307,10 @@ func TestMCPDispatchReusesIdentityWithoutForwardingCredentials(t *testing.T) {
 			c.QueryParam("date") != "2026-11-11" || c.Request().Body != http.NoBody {
 			t.Error("目标路由未复用可信身份，或收到原始凭据及错误参数")
 		}
+		audit := auditUtils.Request(c.Request().Context())
+		if audit.Method != http.MethodGet || audit.Path != "/v1/home/calendar?date=2026-11-11" {
+			t.Errorf("审计未记录工具构造的请求：%s %s", audit.Method, audit.Path)
+		}
 		return response.Success(c, map[string]string{"date": c.QueryParam("date")})
 	})
 	ctx := auditUtils.WithRequest(

@@ -70,6 +70,9 @@ UpdatedAt time.Time `gorm:"->;autoUpdateTime:false"`
 
 业务通过 [auditSvc/write.go](src/api/internal/apps/audit/auditSvc/write.go) 的 `Write`、`Failure`
 保存 `auditModels.Event`，由审计模块转换成 `audit_events` 记录。
+详情的 `extend_data.path` 保存实际请求路径和查询参数。写入时解码中文等可见多字节字符，
+保留 ASCII 转义及业务参数的顺序和重复值，过滤凭据参数。
+MCP 保存工具校验后构造的 GET 请求路径和查询参数，构造失败时使用外层请求 URL。
 普通快照从固定字段目录提取，敏感快照沿用同一模块的加密流程。
 解密关联上下文通过 `SensitiveAssociatedData` 恢复编码，不直接使用数据库 JSON 文本。
 

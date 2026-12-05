@@ -79,12 +79,12 @@ type Summary struct {
 	SnapshotUserInfo json.RawMessage `json:"snapshot_user_info" swaggertype:"object"`
 }
 
-// Extend 只保留请求方法和安全路由模板。
+// Extend 保存请求方法和请求 URL。
 type Extend struct {
 	// Method 是 HTTP 方法或内部操作方法。
-	Method string `json:"method" example:"PUT"`
-	// Path 是路由模板，不包含原始查询参数。
-	Path string `json:"path" example:"/v1/workspaces/:workspace_id/students/:id"`
+	Method string `json:"method" example:"GET"`
+	// Path 是实际路径及查询参数，中文直接保存并去除凭据参数。历史记录可能保存路由模板。
+	Path string `json:"path" example:"/v1/workspaces/w7m2k9p4s6n8c3x5/students/statistics?status=在籍"`
 }
 
 // Detail 提供前后完整普通 JSON，用于详情即时生成差异。
@@ -94,7 +94,7 @@ type Detail struct {
 	InstanceData json.RawMessage `json:"instance_data" swaggertype:"object" extensions:"x-nullable"`
 	// InstanceOriginData 是变更前内容，未涉及为 JSON null。
 	InstanceOriginData json.RawMessage `json:"instance_origin_data" swaggertype:"object" extensions:"x-nullable"`
-	// ExtendData 只保留方法与路由模板。
+	// ExtendData 保存方法与请求 URL。
 	ExtendData Extend `json:"extend_data"`
 	// HasSensitiveSnapshot 表示另有受保护快照，不返回密文、密钥或关联上下文。
 	HasSensitiveSnapshot bool `json:"has_sensitive_snapshot" example:"false"`
