@@ -241,13 +241,3 @@ func storageValue(field studentConstants.Definition, value string) (string, erro
 	}
 	return value, nil
 }
-
-func publicColumns() string {
-	columns := []string{"s.id", "s.revision", "s.created_at", "s.updated_at"}
-	for _, field := range studentConstants.Fields {
-		if field.Group == studentConstants.Basic {
-			columns = append(columns, field.Column)
-		}
-	}
-	return strings.Join(columns, ",")
-}

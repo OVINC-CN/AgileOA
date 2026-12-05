@@ -378,11 +378,9 @@ func basicScope(tx *gorm.DB, workspaceID string) *gorm.DB {
 }
 
 func basicDetail(tx *gorm.DB, workspaceID string, id uint64) (studentModels.BasicRecord, error) {
+	// 按基础记录的模型字段选列，包含签名及审计所需的头像对象键。
 	var record studentModels.BasicRecord
-	err := basicScope(
-		tx,
-		workspaceID,
-	).Select(publicColumns()).
+	err := basicScope(tx, workspaceID).Session(&gorm.Session{QueryFields: true}).
 		Where("s.id = ?", id).
 		Take(&record).
 		Error

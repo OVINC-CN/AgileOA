@@ -37,10 +37,12 @@ func List(
 			if err := scope.Session(&gorm.Session{}).Count(&result.Total).Error; err != nil {
 				return err
 			}
+			// 按基础记录选列，再转换为对外响应。
 			var records []studentModels.BasicRecord
-			if err := scope.Select(publicColumns()).Order("s.id DESC").
+			if err := scope.Session(&gorm.Session{QueryFields: true}).
+				Order("s.id DESC").
 				Offset((query.Page - 1) * query.PageSize).
-				Limit(query.PageSize).Scan(&records).Error; err != nil {
+				Limit(query.PageSize).Find(&records).Error; err != nil {
 				return err
 			}
 			for _, record := range records {

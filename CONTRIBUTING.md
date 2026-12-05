@@ -41,6 +41,9 @@
 新增资源可从相近业务的 Constants 和 Models 开始。例如：
 [studentConstants](src/api/internal/apps/student/studentConstants/) 定义学生字段目录，
 [projectModels](src/api/internal/apps/project/projectModels/) 分别组织存储、请求和响应模型。
+学生基础列表和详情按 [BasicRecord](src/api/internal/apps/student/studentModels/models.go) 选列，
+响应通过独立模型公开所需字段。
+[transfer.go](src/api/internal/apps/student/studentSvc/transfer.go) 按字段目录生成导入模板和导出列。
 
 数据库维护的时间字段使用只读标记：
 
@@ -281,6 +284,7 @@ COS 和 STS 协议位于 [tencentcos](src/api/internal/apis/tencentcos/)。
 [pnpm 配置](src/web/pnpm-workspace.yaml) 固定的 XML 解析器版本。
 头像入口为 [avatar.go](src/api/internal/apps/student/studentSvc/avatar.go)，
 学生导入模板及导出工作簿省略头像，导入后在学生编辑页上传。
+学生详情读取 `students.avatar` 中已保存的对象键，返回短时 CDN 签名链接。
 待完成记录保存在 `student_avatar_uploads`，完成前保留旧头像。前端使用公共文件按钮，
 预览由 [file-preview.ts](src/web/src/lib/file-preview.ts) 识别类型，
 [attachment-preview.ts](src/web/src/lib/attachment-preview.ts) 按需加载 Flyfish 渲染器。
