@@ -382,7 +382,7 @@ func basicDetail(tx *gorm.DB, workspaceID string, id uint64) (studentModels.Basi
 	err := basicScope(
 		tx,
 		workspaceID,
-	).Select(publicColumns()).
+	).Select(publicColumns()+",s.avatar").
 		Where("s.id = ?", id).
 		Take(&record).
 		Error
