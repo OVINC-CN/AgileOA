@@ -6,6 +6,10 @@ overrides:
   'minimatch@10': 11.0.10
   # ExcelJS 尚未更新 UUID 依赖，固定仍支持 CommonJS 的官方安全版本。
   'exceljs>uuid': 11.1.1
+  # 归档工具仅调用 glob.sync，固定保留该接口的修复版本。
+  'archiver-utils@<4>glob': 14.0.7
+  # 新版解压依赖保留流式读取接口，并移除经 fstream 引入的旧 glob。
+  'exceljs>unzipper': 0.12.5
   # COS SDK 源码入口使用已修复的 XML 解析器版本。
   'cos-js-sdk-v5>fast-xml-parser': 5.12.1
   # Flyfish 固定了受 GHSA-hrxw-jjj6-2g2j 影响的版本，统一升级 HTML 清理器。
