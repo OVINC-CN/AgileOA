@@ -32,6 +32,7 @@ import (
 	"github.com/OVINC-CN/AgileOA/src/api/internal/db"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/httpd"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/response"
+	"github.com/OVINC-CN/AgileOA/src/api/internal/storage"
 )
 
 const (
@@ -708,6 +709,93 @@ func TestStudentWorkspaceSensitiveInformationAndAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	request(t, server, "GET", path, nil, cookie, 401)
+}
+
+func TestStudentListAvatarURLs(t *testing.T) {
+	if db.DB() == nil || !storage.Enabled() {
+		t.Skip("头像验收需要独立学生测试库与虚构的 COS 和 CDN 参数")
+	}
+	dsn, err := mysql.ParseDSN(config.Config.MySQL.DSN)
+	if err != nil || !strings.HasSuffix(dsn.DBName, "_student_test") {
+		t.Fatal("学生验收数据库名称必须以 _student_test 结尾")
+	}
+	connection := db.DB().WithContext(t.Context())
+	workspace := workspaceModels.Workspace{
+		ID: "a1b2c3d4e5f6g7h8", Name: "虚构头像验收空间", Revision: 1, IsEnabled: true,
+	}
+	if err := connection.Create(&workspace).Error; err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := connection.Delete(&workspace).Error; err != nil {
+			t.Error(err)
+		}
+	}()
+	user, cookie := fixture(t, "fixture.avatar", strings.Repeat("c3", 32), false)
+	defer func() {
+		if err := connection.Delete(&user).Error; err != nil {
+			t.Error(err)
+		}
+	}()
+	permissions := []accessModels.Permission{
+		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.AccessWorkspace},
+		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.StudentCreate},
+		{
+			WorkspaceID: workspace.ID,
+			UserID:      user.ID,
+			Action:      accessConstants.StudentSensitiveHandle,
+		},
+		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.StudentList},
+	}
+	if err := connection.Create(&permissions).Error; err != nil {
+		t.Fatal(err)
+	}
+	server := httpd.New()
+	path := "/v1/workspaces/" + workspace.ID + "/students"
+
+	const shared = "avatars/共享头像 #1.png"
+	objects := []string{shared, "", "avatars/其他头像.png", shared}
+	studentIDs := make([]uint64, len(objects))
+	for index, object := range objects {
+		student := addStudent(
+			t, server, cookie, path, fmt.Sprintf("AVATAR-FIXTURE-%d", index), "虚构头像学生", "女",
+		)
+		studentIDs[index] = student.ID
+		if object == "" {
+			continue
+		}
+		if err := connection.Model(&studentModels.Student{}).
+			Where("workspace_id = ? AND id = ?", workspace.ID, student.ID).
+			Update("avatar", object).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	result := decode[studentModels.ListData](t,
+		request(t, server, "GET", path, nil, cookie, 200))
+	if len(result.Items) != len(objects) {
+		t.Fatal("列表未返回全部测试学生")
+	}
+	for index, item := range result.Items {
+		fixtureIndex := len(objects) - 1 - index
+		if item.ID != studentIDs[fixtureIndex] {
+			t.Fatal("签名回填改变了列表顺序")
+		}
+		object := objects[fixtureIndex]
+		if object == "" {
+			if item.AvatarURL != "" {
+				t.Fatal("无头像的学生不应返回头像链接")
+			}
+			continue
+		}
+		target, err := url.Parse(item.AvatarURL)
+		if err != nil || target.Path != config.Config.CDN.PathPrefix+"/"+object ||
+			target.Query().Get(config.Config.CDN.Parameter) == "" {
+			t.Fatal("签名链接未匹配当前学生的头像对象")
+		}
+	}
+	if result.Items[0].AvatarURL != result.Items[len(result.Items)-1].AvatarURL {
+		t.Fatal("共享对象未复用同一次签名")
+	}
 }
 
 func checkSensitiveFilters(

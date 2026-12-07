@@ -54,14 +54,17 @@ func List(
 			return nil
 		})
 
-	// 审计提交后签发；整页共享缓存读取时限，Redis 不可用时按需签发。
+	// 审计提交后按页签发头像链接。
 	if err == nil && storage.Enabled() && len(records) > 0 {
-		signingCtx, cancel := context.WithTimeout(ctx, config.Config.Redis.ReadTimeout)
-		defer cancel()
-		for i, record := range records {
+		objects := make(map[string]struct{}, len(records))
+		for _, record := range records {
 			if record.Avatar != "" {
-				result.Items[i].AvatarURL = storage.SignedCDNURL(signingCtx, record.Avatar)
+				objects[record.Avatar] = struct{}{}
 			}
+		}
+		urls := storage.SignedCDNURLs(ctx, objects)
+		for index, record := range records {
+			result.Items[index].AvatarURL = urls[record.Avatar]
 		}
 	}
 	return result, err

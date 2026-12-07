@@ -277,6 +277,7 @@ COS 和 STS 协议位于 [tencentcos](src/api/internal/apis/tencentcos/)。
 上传凭据、确认、下载、删除和克隆来源均使用已登记的完整对象键。
 [cos.go](src/api/internal/storage/cos.go) 提供共享对象复制与删除，
 [cdn.go](src/api/internal/storage/cdn.go) 生成签名下载地址，并在 Redis 配置后复用缓存签名。
+学生列表在审计提交后对本页头像去重，批量读取签名缓存并通过流水线写入未命中项。
 前端 [cos-upload.ts](src/web/src/lib/cos-upload.ts) 统一申请、COS 简单直传和完成确认，
 申请响应不可写入查询缓存或浏览器存储。上传失败保留 pending 并占用名额，沿用显式删除。
 附件、头像、表格和模板导入复用 [UploadButton](src/web/src/components/ui/upload-button.tsx)，

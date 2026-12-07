@@ -24,12 +24,71 @@ const cdnSignatureCachePrefix = "storage:cdn:signature:"
 
 // SignedCDNURL 为已获授权的私有对象生成短时链接，优先复用 Redis 中的签名。
 func SignedCDNURL(ctx context.Context, object string) string {
-	cfg := config.Config.CDN
+	path := cdnObjectPath(object)
+	return cdnURL(path, cachedCDNSignature(ctx, path))
+}
+
+// SignedCDNURLs 按对象键返回已获授权对象的短时链接，批量读取并填充签名缓存。
+func SignedCDNURLs(ctx context.Context, objects map[string]struct{}) map[string]string {
+	type target struct{ object, path string }
+	targets := make([]target, 0, len(objects))
+	for object := range objects {
+		if object != "" {
+			targets = append(targets, target{object: object, path: cdnObjectPath(object)})
+		}
+	}
+	urls := make(map[string]string, len(targets))
+	if len(targets) == 0 {
+		return urls
+	}
+
+	// 整批共用缓存超时，读取失败时直接签发。
+	var keys []string
+	var cached []any
+	var writes redis.Pipeliner
+	if client := db.RDB(); client != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, config.Config.Redis.ReadTimeout)
+		defer cancel()
+		keys = make([]string, len(targets))
+		for index, item := range targets {
+			keys[index] = cdnSignatureCacheKey(item.path)
+		}
+		if values, err := client.MGet(ctx, keys...).Result(); err == nil {
+			cached = values
+			writes = client.Pipeline()
+		}
+	}
+
+	// 命中保留剩余有效期，未命中的本地签名可直接用于响应。
+	for index, item := range targets {
+		var signature string
+		if cached != nil {
+			signature, _ = cached[index].(string)
+		}
+		if signature == "" {
+			signature = newCDNSignature(item.path)
+			if writes != nil {
+				writes.SetNX(ctx, keys[index], signature, config.Config.CDN.SigningCacheTTL)
+			}
+		}
+		urls[item.object] = cdnURL(item.path, signature)
+	}
+	if writes != nil && writes.Len() > 0 {
+		_, _ = writes.Exec(ctx)
+	}
+	return urls
+}
+
+func cdnObjectPath(object string) string {
 	// 对原始文件名进行路径编码，签名覆盖实际发送的转义路径，避免中文和特殊字符改变请求目标。
-	rawPath := cfg.PathPrefix + "/" + object
-	path := (&url.URL{Path: rawPath}).EscapedPath()
-	value := cachedCDNSignature(ctx, path)
-	return cfg.Domain + path + "?" + url.Values{cfg.Parameter: {value}}.Encode()
+	rawPath := config.Config.CDN.PathPrefix + "/" + object
+	return (&url.URL{Path: rawPath}).EscapedPath()
+}
+
+func cdnURL(path, signature string) string {
+	cfg := config.Config.CDN
+	return cfg.Domain + path + "?" + url.Values{cfg.Parameter: {signature}}.Encode()
 }
 
 func cachedCDNSignature(ctx context.Context, path string) string {
