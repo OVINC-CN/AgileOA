@@ -3,7 +3,7 @@ strictPeerDependencies: true
 
 overrides:
   # 3.x 使用旧版可调用导出，且无 GHSA-g3hv-75wg-m249 涉及的预处理逻辑。
-  'minimatch@10': 11.0.8
+  'minimatch@10': 11.0.10
   # ExcelJS 尚未更新 UUID 依赖，固定仍支持 CommonJS 的官方安全版本。
   'exceljs>uuid': 11.1.1
   # COS SDK 源码入口使用已修复的 XML 解析器版本。
