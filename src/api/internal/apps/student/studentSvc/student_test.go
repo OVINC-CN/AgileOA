@@ -740,7 +740,11 @@ func TestStudentListAvatarURLs(t *testing.T) {
 	permissions := []accessModels.Permission{
 		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.AccessWorkspace},
 		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.StudentCreate},
-		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.StudentSensitiveHandle},
+		{
+			WorkspaceID: workspace.ID,
+			UserID:      user.ID,
+			Action:      accessConstants.StudentSensitiveHandle,
+		},
 		{WorkspaceID: workspace.ID, UserID: user.ID, Action: accessConstants.StudentList},
 	}
 	if err := connection.Create(&permissions).Error; err != nil {
