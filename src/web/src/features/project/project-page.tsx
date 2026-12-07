@@ -24,12 +24,14 @@ import {
   participationListOptions,
   type ParticipationSummary,
   type Project,
+  projectDetailOptions,
   projectExports,
   projectFilterOptions,
   type ProjectFilters,
   projectKey,
   projectListFilters,
   projectListOptions,
+  type ProjectSummary,
   statisticsOptions,
 } from '@/features/project/api';
 import { ApplicationList } from '@/features/project/application-list';
@@ -112,11 +114,22 @@ function ProjectWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: W
     );
     if (result.ok) setParticipation({ record: result.data, readOnly: true });
   };
-  const renderProjectActions = (record: Project) => (
+  const openProject = async (id: number, edit = false) => {
+    const key = `project-${edit ? 'edit' : 'view'}:${String(id)}`;
+    const result = await loadDetail.run(key, () =>
+      client.query({ ...projectDetailOptions(workspaceID, id), staleTime: 0 }),
+    );
+    if (result.ok) {
+      if (edit) setProject(result.data);
+      else setDetail(result.data);
+    }
+  };
+  const renderProjectActions = (record: ProjectSummary) => (
     <div className="flex items-center gap-1">
       <TableActionButton
+        loading={loadDetail.isPending(`project-view:${String(record.id)}`)}
         onClick={() => {
-          setDetail(record);
+          void openProject(record.id);
         }}
       >
         <Eye aria-hidden="true" />
@@ -124,8 +137,9 @@ function ProjectWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: W
       </TableActionButton>
       {can('project.update') ? (
         <TableActionButton
+          loading={loadDetail.isPending(`project-edit:${String(record.id)}`)}
           onClick={() => {
-            setProject(record);
+            void openProject(record.id, true);
           }}
         >
           <Pencil aria-hidden="true" />
@@ -153,7 +167,7 @@ function ProjectWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: W
       ) : null}
     </div>
   );
-  const columns: ColumnDef<Project>[] = [
+  const columns: ColumnDef<ProjectSummary>[] = [
     {
       id: 'name',
       header: '项目',
@@ -180,12 +194,7 @@ function ProjectWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: W
         </p>
       ),
     },
-    {
-      id: 'attachments',
-      header: '附件',
-      cell: ({ row }) => String(row.original.attachment_ids.length),
-    },
-    ...recordTimeColumns<Project>((record) => record),
+    ...recordTimeColumns<ProjectSummary>((record) => record),
     { id: 'actions', header: '操作' },
   ];
   const renderParticipationActions = (record: ParticipationSummary) => (
@@ -639,8 +648,9 @@ function ProjectWorkspace({ workspaceID, actions, refresh: refreshWorkspace }: W
                 primaryColumn={{
                   id: 'name',
                   getAction: (project) => ({
+                    loading: loadDetail.isPending(`project-view:${String(project.id)}`),
                     onClick: () => {
-                      setDetail(project);
+                      void openProject(project.id);
                     },
                   }),
                 }}

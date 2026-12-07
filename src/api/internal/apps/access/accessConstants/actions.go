@@ -271,6 +271,7 @@ var catalog = []accessModels.Action{
 		StudentProjectList, "查看可申报奖项", "学生仅查看绑定空间允许自行申报的项目",
 		"student_service", ScopeSession,
 		endpoint("GET", "/v1/workspaces/:workspace_id/student-service/projects"),
+		endpoint("GET", "/v1/workspaces/:workspace_id/student-service/projects/:id"),
 	),
 	definition(
 		StudentApplicationList,
@@ -802,6 +803,7 @@ var catalog = []accessModels.Action{
 	),
 	definition(ProjectList, "查看评优项目", "查看和筛选评优项目", "project", ScopeWorkspace,
 		endpoint("GET", "/v1/workspaces/:workspace_id/projects"),
+		endpoint("GET", "/v1/workspaces/:workspace_id/projects/:id"),
 		endpoint("GET", "/v1/workspaces/:workspace_id/projects/options"),
 		endpoint("GET", "/v1/workspaces/:workspace_id/projects/filter-options"),
 		endpoint("GET", "/v1/workspaces/:workspace_id/projects/approval-options"),

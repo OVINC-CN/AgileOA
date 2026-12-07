@@ -119,6 +119,10 @@ func mcpQueryRegistrations() []mcpQueryRegistration {
 			Path: mcpWorkspaceQueryPrefix + "/projects",
 		},
 		{
+			Name: "get_workspace_projects_by_id",
+			Path: mcpWorkspaceQueryPrefix + "/projects/{id}",
+		},
+		{
 			Name: "get_workspace_projects_fields",
 			Path: mcpWorkspaceQueryPrefix + "/projects/fields",
 		},

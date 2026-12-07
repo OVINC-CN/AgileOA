@@ -6,7 +6,7 @@ import {
   maxParticipationRank,
   projectFilterOptionsSchema,
   projectKey,
-  projectSchema,
+  projectOptionSchema,
   scoreItemSchema,
 } from '@/features/project/api';
 import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
@@ -250,9 +250,31 @@ export const applicationVersionsOptions = (
       ),
     retry: false,
   });
-export const studentProjectOptions = (workspaceID: string, keyword: string) =>
+export type StudentProjectOption = z.infer<typeof projectOptionSchema>;
+
+const studentProjectPreviewSchema = z.object({
+  id: z.number().int().positive(),
+  description: z.string(),
+  self_apply_deadline: z.iso.datetime({ offset: true }).nullable(),
+  detail_names: z.array(z.string()),
+  score_calculation_enabled: z.boolean(),
+  approval_steps: z.array(
+    approvalStepSchema.pick({
+      kind: true,
+      reviewer_label: true,
+      sign_mode: true,
+      allow_edit: true,
+    }),
+  ),
+});
+
+const studentProjectsKey = (workspaceID: string, studentID: number) =>
+  [...projectKey(workspaceID), 'self-apply', studentID] as const;
+export const studentProjectListKey = (workspaceID: string, studentID: number) =>
+  [...studentProjectsKey(workspaceID, studentID), 'list'] as const;
+export const studentProjectOptions = (workspaceID: string, studentID: number, keyword: string) =>
   queryOptions({
-    queryKey: [...projectKey(workspaceID), 'self-apply', keyword],
+    queryKey: [...studentProjectListKey(workspaceID, studentID), keyword],
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({
         keyword,
@@ -260,10 +282,22 @@ export const studentProjectOptions = (workspaceID: string, keyword: string) =>
       });
       return apiGet(
         `${base(workspaceID)}/student-service/projects?${params.toString()}`,
-        listSchema(projectSchema),
+        listSchema(projectOptionSchema),
         signal,
       );
     },
+    retry: false,
+  });
+export const studentProjectPreviewOptions = (workspaceID: string, studentID: number, id: number) =>
+  queryOptions({
+    queryKey: [...studentProjectsKey(workspaceID, studentID), 'detail', id],
+    queryFn: ({ signal }) =>
+      apiGet(
+        `${base(workspaceID)}/student-service/projects/${String(id)}`,
+        studentProjectPreviewSchema,
+        signal,
+      ),
+    staleTime: 0,
     retry: false,
   });
 export const approvalOptions = (workspaceID: string, kind: string, keyword: string) =>

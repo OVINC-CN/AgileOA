@@ -18,7 +18,7 @@ import (
 // ListProjects 查询评优项目。
 // @Summary 查询评优项目
 // @Description 项目按归属年份维护；学生申报可配置条件和纯公式计算总分，获奖记录仍独立录入；操作在工作空间锁内重新授权，审计提交后返回。
-// @Description 按项目名称正序、归属年份正序、ID 逆序排列。
+// @Description 仅返回项目摘要，按项目名称正序、归属年份正序、ID 逆序排列。
 // @Tags 评奖评优
 // @Produce json
 // @Param workspace_id path string true "工作空间编号"
@@ -43,6 +43,36 @@ func ListProjects(c echo.Context) error {
 		workspaceID,
 		query,
 	)
+	if err != nil {
+		return err
+	}
+	return response.Success(c, data)
+}
+
+// ProjectDetail 查看完整评优项目。
+// @Summary 查看评优项目详情
+// @Description 使用查看评优项目权限，返回可选子项、审批、分数计算及已完成的附件编号。
+// @Tags 评奖评优
+// @Produce json
+// @Param workspace_id path string true "工作空间编号"
+// @Param id path int true "项目编号"
+// @Success 200 {object} projectModels.ProjectResponse "审计提交后返回"
+// @Failure 400 {object} accessModels.EmptyResponse "项目编号无效"
+// @Failure 401 {object} accessModels.EmptyResponse "请先登录"
+// @Failure 403 {object} accessModels.EmptyResponse "没有操作权限"
+// @Failure 404 {object} accessModels.EmptyResponse "项目不存在或不可访问"
+// @Failure 503 {object} accessModels.EmptyResponse "服务暂时不可用"
+// @Router /v1/workspaces/{workspace_id}/projects/{id} [get]
+func ProjectDetail(c echo.Context) error {
+	workspaceID, err := accessUtils.WorkspaceID(c)
+	if err != nil {
+		return err
+	}
+	id, err := accessUtils.PathID(c, "id")
+	if err != nil {
+		return err
+	}
+	data, err := projectSvc.ProjectDetail(c.Request().Context(), workspaceID, id)
 	if err != nil {
 		return err
 	}

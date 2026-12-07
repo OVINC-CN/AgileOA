@@ -150,6 +150,8 @@ API 侧先在业务事务中保存任务所需状态和操作审计，由 app �
 `initialize` 的 `instructions` 指引位于 [mcp.go](src/api/internal/httpd/mcp.go)，包含多空间确认、
 学生默认在籍、党建人员默认在编及党员阶段，以及月度工作默认当年且限本人负责或参与的记录。
 这些默认筛选由客户端调用时显式传入，用户指定查询范围时以其要求为准。
+`get_workspace_projects` 返回奖项摘要。需要可选子项、审批、分数计算或附件编号时，
+用列表项的 `id` 与原 `workspace_id` 调用 `get_workspace_projects_by_id`。
 相关验证入口为 [mcp_test.go](src/api/internal/httpd/mcp_test.go)，
 覆盖工具范围、参数边界、身份隔离、来源检查、响应限制和审计上下文。
 
@@ -228,7 +230,10 @@ Drawer 默认在底部提供「关闭」。使用 `dismissLabel` 设置退出按
 
 业务表格通过 `ManagementTable` 的 `primaryColumn` 指定首列及详情操作，统一响应式宽度、
 溢出提示和叠在文字上的加载指示器。奖项管理将项目固定在左侧首列，使用
-`年份 · 项目名称` 展示，点击打开项目详情抽屉。
+`年份 · 项目名称` 展示，点击项目或编辑时通过 `GET /v1/workspaces/{workspace_id}/projects/{id}` 加载完整配置。
+`GET /v1/workspaces/{workspace_id}/projects` 返回项目编号、名称、归属年份、说明、自行申报设置、版本及时间。
+学生新建申报从 `GET /v1/workspaces/{workspace_id}/student-service/projects` 获取候选项目编号、名称和年份，
+选中后通过 `GET /v1/workspaces/{workspace_id}/student-service/projects/{id}` 复核本人资格并加载申报表单配置。
 获奖学生将姓名固定在左侧首列，学号放在第二列。点击姓名打开该条获奖记录的参与评分详情。
 填报管理和学生服务的我的审核将姓名固定在左侧首列，学号放在第二列。
 我的申报将 `年份 · 项目名称` 固定在左侧首列，三个视图均通过首列打开对应申报详情。

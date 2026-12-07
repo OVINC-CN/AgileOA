@@ -543,7 +543,7 @@ func ApprovalOptions(c echo.Context) error {
 // @Param keyword query string false "项目名称关键词"
 // @Param page query int false "页码" default(1)
 // @Param page_size query int false "每页数量" default(20)
-// @Success 200 {object} projectModels.ProjectListResponse
+// @Success 200 {object} projectModels.StudentProjectListResponse
 // @Failure 400 {object} accessModels.EmptyResponse "筛选或分页参数无效"
 // @Router /v1/workspaces/{workspace_id}/student-service/projects [get]
 func StudentProjects(c echo.Context) error {
@@ -557,6 +557,36 @@ func StudentProjects(c echo.Context) error {
 	}
 	data, err := projectSvc.StudentProjects(c.Request().Context(), workspaceID,
 		projectModels.Query{Query: page, Keyword: c.QueryParam("keyword")})
+	if err != nil {
+		return err
+	}
+	return response.Success(c, data)
+}
+
+// StudentProjectPreview 查看当前学生可申报项目的表单配置。
+// @Summary 查看可申报项目配置
+// @Description 仅允许绑定空间的在籍学生访问本人仍可新建申报的项目。
+// @Tags 评奖评优申报
+// @Produce json
+// @Param workspace_id path string true "工作空间编号"
+// @Param id path int true "项目编号"
+// @Success 200 {object} projectModels.StudentProjectPreviewResponse "审计提交后返回"
+// @Failure 400 {object} accessModels.EmptyResponse "项目编号无效"
+// @Failure 401 {object} accessModels.EmptyResponse "请先登录"
+// @Failure 403 {object} accessModels.EmptyResponse "没有操作权限"
+// @Failure 404 {object} accessModels.EmptyResponse "项目不存在或不可申报"
+// @Failure 503 {object} accessModels.EmptyResponse "服务暂时不可用"
+// @Router /v1/workspaces/{workspace_id}/student-service/projects/{id} [get]
+func StudentProjectPreview(c echo.Context) error {
+	workspaceID, err := accessUtils.WorkspaceID(c)
+	if err != nil {
+		return err
+	}
+	id, err := accessUtils.PathID(c, "id")
+	if err != nil {
+		return err
+	}
+	data, err := projectSvc.PreviewStudentProject(c.Request().Context(), workspaceID, id)
 	if err != nil {
 		return err
 	}
