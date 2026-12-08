@@ -14,6 +14,45 @@ import { useTablePagination } from '@/lib/pagination';
 const denied = (error: Error | null) =>
   error instanceof ApiError && [401, 403, 404].includes(error.status);
 
+function useTimelineNodeResults({
+  workspaceID,
+  templateID,
+  nodeID,
+  filters,
+  page,
+  pageSize,
+  enabled,
+  canStatistics,
+}: {
+  workspaceID: string;
+  templateID: number;
+  nodeID: number;
+  filters: PersonFilters;
+  page: number;
+  pageSize: number;
+  enabled: boolean;
+  canStatistics: boolean;
+}) {
+  const query = useQuery({
+    ...timelineViewListOptions(workspaceID, templateID, nodeID, filters, page, pageSize),
+    enabled,
+    // 只在同一模板及节点重查时保留结果，避免旧字段与新节点的列混排。
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[4] === templateID && previousQuery.queryKey[5] === nodeID
+        ? previous
+        : undefined,
+  });
+  const statistics = useQuery({
+    ...timelineViewStatisticsOptions(workspaceID, templateID, nodeID, filters),
+    enabled: enabled && canStatistics,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[4] === templateID && previousQuery.queryKey[5] === nodeID
+        ? previous
+        : undefined,
+  });
+  return { query, statistics };
+}
+
 export function usePersonTimelineView({
   workspaceID,
   filters,
@@ -42,7 +81,8 @@ export function usePersonTimelineView({
   const [chosenTemplate, setChosenTemplate] = useState<{ value: string; label: string } | null>(
     null,
   );
-  const [nodeID, setNodeID] = useState(0);
+  const [selection, setSelection] = useState({ nodeID: 0, pendingNodeID: 0, secondActive: false });
+  const { nodeID, pendingNodeID, secondActive } = selection;
   const templates = useQuery({
     ...personTimelineTemplateOptions(workspaceID, 'list', keyword),
     enabled: active && canList,
@@ -72,30 +112,42 @@ export function usePersonTimelineView({
   const node = nodes.find((item) => item.numeric_id === nodeID) ?? nodes[0];
   const selectedID = node?.numeric_id ?? 0;
   const ready = accessible && templateID > 0 && selectedID > 0;
-  const query = useQuery({
-    ...timelineViewListOptions(
-      workspaceID,
-      templateID,
-      selectedID,
-      filters,
-      pagination.page,
-      pagination.pageSize,
-    ),
+  const switchingNode =
+    active &&
+    ready &&
+    pendingNodeID !== selectedID &&
+    nodes.some((item) => item.numeric_id === pendingNodeID);
+  const resultOptions = {
+    workspaceID,
+    templateID,
+    filters,
+    pageSize: pagination.pageSize,
+    canStatistics,
+  };
+  const current = {
+    ...resultOptions,
+    nodeID: selectedID,
+    page: pagination.page,
     enabled: active && ready,
-    // 只在同一模板及节点重查时保留结果，避免旧字段与新节点的列混排。
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[4] === templateID && previousQuery.queryKey[5] === selectedID
-        ? previous
-        : undefined,
-  });
-  const statistics = useQuery({
-    ...timelineViewStatisticsOptions(workspaceID, templateID, selectedID, filters),
-    enabled: active && ready && canStatistics,
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[4] === templateID && previousQuery.queryKey[5] === selectedID
-        ? previous
-        : undefined,
-  });
+  };
+  const target = { ...resultOptions, nodeID: pendingNodeID, page: 1, enabled: switchingNode };
+  // 交换两组查询的用途，让目标结果成为当前结果时沿用原查询，避免再次请求。
+  const first = useTimelineNodeResults(secondActive ? target : current);
+  const second = useTimelineNodeResults(secondActive ? current : target);
+  const { query, statistics } = secondActive ? second : first;
+  const { query: nextList, statistics: nextStatistics } = secondActive ? first : second;
+  // 切换前保留当前节点的统计、列和列表，目标结果就绪后一起更新。
+  if (
+    switchingNode &&
+    (denied(nextList.error) ||
+      (canStatistics && denied(nextStatistics.error)) ||
+      (!nextList.isPending &&
+        !nextList.isPlaceholderData &&
+        (!canStatistics || (!nextStatistics.isPending && !nextStatistics.isPlaceholderData))))
+  ) {
+    setSelection({ nodeID: pendingNodeID, pendingNodeID: 0, secondActive: !secondActive });
+    pagination.setPage(1);
+  }
   const data = ready && !denied(query.error) ? query.data : undefined;
   const stats = ready && canStatistics && !denied(statistics.error) ? statistics.data : undefined;
   const options = [...(denied(templates.error) ? [] : (templates.data ?? []))];
@@ -113,6 +165,7 @@ export function usePersonTimelineView({
     templateID,
     node,
     nodes,
+    pendingNodeID: switchingNode ? pendingNodeID : 0,
     query,
     statistics,
     data,
@@ -143,12 +196,11 @@ export function usePersonTimelineView({
       }
       setChosenTemplate(option);
       if (value === String(templateID)) return;
-      setNodeID(0);
+      setSelection({ nodeID: 0, pendingNodeID: 0, secondActive });
       pagination.setPage(1);
     },
     selectNode: (value: number) => {
-      setNodeID(value);
-      pagination.setPage(1);
+      setSelection({ ...selection, pendingNodeID: value === selectedID ? 0 : value });
     },
     fetchPage: (page: number, size: number, values = filters) =>
       ready

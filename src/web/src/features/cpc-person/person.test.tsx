@@ -9,6 +9,7 @@ import {
   exportPeople,
   type Person,
   personFilterParams,
+  personKey,
   personListOptions,
   personStatisticsOptions,
   savePerson,
@@ -700,7 +701,7 @@ describe('党建人员', () => {
     expect(await screen.findByText('虚构学生乙')).toBeVisible();
   });
 
-  it('两个视图共用筛选，节点列和操作限定当前节点，切换节点隔离旧数据', async () => {
+  it('两个视图共用筛选，目标节点的列表和统计都返回后再切换', async () => {
     const calls: URL[] = [];
     const node: TimelineNode = {
       numeric_id: 7,
@@ -737,6 +738,9 @@ describe('党建人员', () => {
     });
     let resolveNext: (response: Response) => void = () => {
       throw new Error('尚未请求后续节点');
+    };
+    let resolveNextStatistics: (response: Response) => void = () => {
+      throw new Error('尚未请求后续节点统计');
     };
     vi.stubGlobal(
       'fetch',
@@ -775,6 +779,11 @@ describe('党建人员', () => {
             }),
           );
         }
+        if (url.pathname.endsWith('/nodes/8/statistics')) {
+          return new Promise<Response>((resolve) => {
+            resolveNextStatistics = resolve;
+          });
+        }
         if (url.pathname.endsWith('/statistics')) {
           return Promise.resolve(
             respond(
@@ -812,8 +821,9 @@ describe('党建人员', () => {
         );
       }),
     );
+    const client = new QueryClient();
     render(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[`/cpc/roster?workspace=${first}`]}>
           <PageNavigationHarness workspaceID={first} actions={['cpc.person.list']}>
             <PersonPage
@@ -946,6 +956,7 @@ describe('党建人员', () => {
     await userEvent.click(within(editor).getByRole('button', { name: '取消' }));
     await waitFor(() => {
       expect(nodeSelector).toBeEnabled();
+      expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false');
     });
     await userEvent.click(nodeSelector);
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -955,10 +966,9 @@ describe('党建人员', () => {
     await userEvent.click(screen.getByRole('option', { name: '2. 后续节点' }));
     await waitFor(() => {
       expect(calls.some((url) => url.pathname.endsWith('/nodes/8'))).toBe(true);
+      expect(calls.some((url) => url.pathname.endsWith('/nodes/8/statistics'))).toBe(true);
     });
-    expect(screen.queryByText(person.name)).not.toBeInTheDocument();
-    expect(screen.queryByRole('columnheader', { name: '节点分数' })).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: '复核日期' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '后续节点' })).toHaveAttribute('aria-busy', 'true');
     resolveNext(
       respond(
         list([
@@ -971,7 +981,28 @@ describe('党建人员', () => {
         ]),
       ),
     );
+    await waitFor(() => {
+      expect(
+        client.getQueriesData({
+          queryKey: [...personKey(first), 'timeline-view', 1, 8, 'list'],
+        })[0]?.[1],
+      ).toBeDefined();
+    });
+    expect(nodeSelector).toHaveTextContent('1. 申请材料');
+    expect(screen.getByRole('heading', { name: '申请材料' })).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: '节点分数' })).toBeVisible();
+    expect(screen.getByText('2026-11-06')).toBeVisible();
+    expect(chart.getByText('12')).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: '复核日期' })).not.toBeInTheDocument();
+    resolveNextStatistics(respond({ total: 5, completed: 2, pending: 2, skipped: 1 }));
     expect(await screen.findByText('2026-11-07')).toBeVisible();
+    expect(nodeSelector).toHaveTextContent('2. 后续节点');
+    expect(screen.getByRole('heading', { name: '后续节点' })).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: '复核日期' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: '节点分数' })).not.toBeInTheDocument();
+    expect(chart.getByText('5')).toBeVisible();
+    expect(calls.filter((url) => url.pathname.includes('/nodes/8'))).toHaveLength(2);
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false');
     await userEvent.type(screen.getByRole('searchbox', { name: '学号或姓名' }), '草稿');
     await userEvent.click(screen.getByRole('link', { name: '人员视图' }));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toHaveTextContent(

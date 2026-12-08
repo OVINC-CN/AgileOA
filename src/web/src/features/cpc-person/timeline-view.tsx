@@ -18,6 +18,7 @@ import { MetricCard } from '@/components/metric-card';
 import { TableActionButton } from '@/components/table-action-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { LoadingIcon } from '@/components/ui/loading-icon';
 import { SearchSelect } from '@/components/ui/search-select';
 import { Tooltip } from '@/components/ui/tooltip';
 import type { Person } from '@/features/cpc-person/api';
@@ -49,7 +50,7 @@ export function PersonTimelineView({
   workspaceID: string;
   actions: string[];
 }) {
-  const { node, data, stats, pagination } = view;
+  const { node, data, stats, pagination, pendingNodeID } = view;
   const client = useQueryClient();
   const read = useApiAction();
   const edit = useApiAction();
@@ -224,13 +225,9 @@ export function PersonTimelineView({
                   value={String(node?.numeric_id ?? '')}
                   placeholder={view.nodes.length ? '选择节点' : '暂无可用节点'}
                   disabled={!view.nodes.length}
-                  loading={
-                    view.template.isFetching || view.query.isFetching || view.statistics.isFetching
-                  }
+                  loading={view.template.isFetching || pendingNodeID !== 0}
                   onValueChange={(value) => {
-                    if (value && value !== String(node?.numeric_id)) {
-                      view.selectNode(Number(value));
-                    }
+                    if (value) view.selectNode(Number(value));
                   }}
                 />
               </FilterField>
@@ -241,42 +238,52 @@ export function PersonTimelineView({
               nodes={view.nodes}
               label="时间线视图节点"
               groupStartClassName="not-first:pt-5"
-              renderNode={(item, index, isLastInGroup) => (
-                <li
-                  key={item.id}
-                  className={cn(
-                    'relative ml-3 border-l pl-6',
-                    isLastInGroup ? 'border-transparent' : 'border-border pb-4',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -left-3 flex size-6 items-center justify-center rounded-full text-xs ${item.id === node?.id ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground-secondary'}`}
+              renderNode={(item, index, isLastInGroup) => {
+                const selected = item.id === node?.id;
+                const pending = item.numeric_id === pendingNodeID;
+                return (
+                  <li
+                    key={item.id}
+                    className={cn(
+                      'relative grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-3',
+                      !isLastInGroup &&
+                        'pb-4 before:absolute before:top-4.5 before:left-3 before:h-full before:w-px before:-translate-x-1/2 before:bg-border',
+                    )}
                   >
-                    {String(index + 1)}
-                  </span>
-                  <Tooltip content={item.name} onlyOverflow>
-                    <Button
-                      variant={item.id === node?.id ? 'secondary' : 'ghost'}
-                      className="h-auto w-full min-w-0 justify-start px-3 py-2 text-left"
-                      aria-label={item.name}
-                      aria-pressed={item.id === node?.id}
-                      loading={
-                        item.id === node?.id &&
-                        (view.query.isFetching || view.statistics.isFetching)
-                      }
-                      onClick={() => {
-                        view.selectNode(item.numeric_id);
-                      }}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'relative flex size-6 items-center justify-center rounded-full text-xs tabular-nums',
+                        selected
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-secondary text-foreground-secondary',
+                      )}
                     >
-                      <span data-tooltip-overflow className="min-w-0 truncate">
-                        {item.name}
-                      </span>
-                      {item.is_baseline ? <BaselineNodeIcon /> : null}
-                    </Button>
-                  </Tooltip>
-                </li>
-              )}
+                      {pending ? <LoadingIcon className="size-3" /> : String(index + 1)}
+                    </span>
+                    <Tooltip content={item.name} onlyOverflow>
+                      <Button
+                        variant={selected ? 'secondary' : 'ghost'}
+                        className={cn(
+                          'w-full min-w-0 justify-start text-left',
+                          !selected && 'border border-transparent',
+                        )}
+                        aria-label={item.name}
+                        aria-pressed={selected}
+                        aria-busy={pending || undefined}
+                        onClick={() => {
+                          view.selectNode(item.numeric_id);
+                        }}
+                      >
+                        <span data-tooltip-overflow className="min-w-0 truncate">
+                          {item.name}
+                        </span>
+                        {item.is_baseline ? <BaselineNodeIcon /> : null}
+                      </Button>
+                    </Tooltip>
+                  </li>
+                );
+              }}
             />
             {!view.loading && !view.nodes.length ? (
               <p className="text-sm text-muted-foreground">暂无可查看的时间线</p>
