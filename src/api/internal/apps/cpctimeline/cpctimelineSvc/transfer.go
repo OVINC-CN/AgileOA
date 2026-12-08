@@ -29,41 +29,60 @@ func TransferTargets(
 				action != accessConstants.CPCTimelineUpdate {
 				return invalid("转移模板目录用途无效")
 			}
-			keyword = strings.TrimSpace(keyword)
-			if !validText(keyword, 100, false, false) {
-				return invalid("模板搜索条件无效")
-			}
-			scope := tx.Where("workspace_id = ?", principal.Workspace.ID)
-			if id != 0 {
-				scope = scope.Where("id = ?", id)
-			}
-			if keyword != "" {
-				scope = scope.Where("LOCATE(?, name) > 0", keyword)
-			}
-			var templates []cpctimelineModels.Template
-			if err := scope.Order("id DESC").Limit(config.Config.CPCPerson.MaxOptions + 1).
-				Find(&templates).Error; err != nil {
+			targets, err := findTransferTargets(tx, principal.Workspace.ID, keyword, id, audit)
+			if err != nil {
 				return err
 			}
-			if len(templates) > config.Config.CPCPerson.MaxOptions {
-				return invalid("目标模板较多，请输入名称搜索")
-			}
-			for _, template := range templates {
-				nodes, err := cpctimelineUtils.LoadNodes(tx, principal.Workspace.ID, template.ID)
-				if err != nil {
-					return err
-				}
-				result = append(result, cpctimelineModels.TransferTarget{
-					ID: template.ID, Name: template.Name,
-					Definition: cpctimelineModels.Definition{Nodes: nodes},
-				})
-				audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(template.ID, 10))
-			}
-			audit.Conditions["keyword"], audit.Conditions["template_id"] = keyword, id
-			audit.ReturnedCount = int64(len(result))
+			result = targets
 			return nil
 		})
 	return result, err
+}
+
+func findTransferTargets(
+	tx *gorm.DB, workspaceID, keyword string, id uint64, audit *auditModels.Event,
+) ([]cpctimelineModels.TransferTarget, error) {
+	// 先完成筛选和上限校验，再读取匹配模板的节点。
+	keyword = strings.TrimSpace(keyword)
+	if !validText(keyword, 100, false, false) {
+		return nil, invalid("模板搜索条件无效")
+	}
+	scope := tx.Where("workspace_id = ?", workspaceID)
+	if id != 0 {
+		scope = scope.Where("id = ?", id)
+	}
+	if keyword != "" {
+		scope = scope.Where("LOCATE(?, name) > 0", keyword)
+	}
+	var templates []cpctimelineModels.Template
+	if err := scope.Order("id DESC").Limit(config.Config.CPCPerson.MaxOptions + 1).
+		Find(&templates).Error; err != nil {
+		return nil, err
+	}
+	if len(templates) > config.Config.CPCPerson.MaxOptions {
+		return nil, invalid("目标模板较多，请输入名称搜索")
+	}
+	templateIDs := make([]uint64, 0, len(templates))
+	for _, template := range templates {
+		templateIDs = append(templateIDs, template.ID)
+	}
+	nodes, err := cpctimelineUtils.LoadNodesByTemplateIDs(tx, workspaceID, templateIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	// 响应和审计沿用模板查询顺序。
+	result := make([]cpctimelineModels.TransferTarget, 0, len(templates))
+	for _, template := range templates {
+		result = append(result, cpctimelineModels.TransferTarget{
+			ID: template.ID, Name: template.Name,
+			Definition: cpctimelineModels.Definition{Nodes: nodes[template.ID]},
+		})
+		audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(template.ID, 10))
+	}
+	audit.Conditions["keyword"], audit.Conditions["template_id"] = keyword, id
+	audit.ReturnedCount = int64(len(result))
+	return result, nil
 }
 
 func saveTransfers(

@@ -3,6 +3,7 @@ package cpctimelineUtils
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"gorm.io/gorm"
 
@@ -27,6 +28,24 @@ func LoadTransfers(
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+// LoadTemplateNames 批量读取同空间内目标模板的编号及名称。
+func LoadTemplateNames(
+	tx *gorm.DB, workspaceID string, templateIDs []uint64,
+) (map[uint64]string, error) {
+	names := make(map[uint64]string, len(templateIDs))
+	for batch := range slices.Chunk(templateIDs, templateIDBatchSize) {
+		var templates []cpctimelineModels.Template
+		if err := tx.Select("id, name").Where("workspace_id = ? AND id IN ?", workspaceID, batch).
+			Find(&templates).Error; err != nil {
+			return nil, err
+		}
+		for _, template := range templates {
+			names[template.ID] = template.Name
+		}
+	}
+	return names, nil
 }
 
 // ValidateTransfer 按当前节点目录校验映射，禁止引用字段、类型转换及目标覆盖。

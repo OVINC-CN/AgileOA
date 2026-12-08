@@ -1,10 +1,12 @@
 package cpctimelineSvc
 
 import (
+	"database/sql/driver"
 	"errors"
 	"net/http"
 	"reflect"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -88,6 +90,52 @@ func TestNodeDefinitionsAndPositionRoundTripFromChildTable(t *testing.T) {
 	}
 	if !reflect.DeepEqual(nodes, input.Definition.Nodes) {
 		t.Fatal("节点定义、分组、基准标记、字段、规则、顺序或引用未从子表完整恢复")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLoadNodesByTemplateIDsBatchesAndGroupsByTemplate(t *testing.T) {
+	database, mock := nodeTestDB(t)
+	empty, err := cpctimelineUtils.LoadNodesByTemplateIDs(database, fixtureWorkspaceID, nil)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("空模板编号应直接返回空结果：%v，%v", empty, err)
+	}
+
+	templateIDs := make([]uint64, 1001)
+	firstBatchArgs := make([]driver.Value, 1, 1001)
+	firstBatchArgs[0] = fixtureWorkspaceID
+	for i := range templateIDs {
+		templateIDs[i] = uint64(i + 1)
+		if i < 1000 {
+			firstBatchArgs = append(firstBatchArgs, templateIDs[i])
+		}
+	}
+	const selectNodes = "SELECT * FROM `cpc_timeline_template_nodes` " +
+		"WHERE workspace_id = ? AND timeline_template_id IN "
+	const order = " ORDER BY timeline_template_id ASC, position ASC, node_id ASC"
+	columns := []string{"timeline_template_id", "node_id", "field_definitions", "validation_rules"}
+	mock.ExpectQuery(regexp.QuoteMeta(selectNodes + "(?" + strings.Repeat(",?", 999) + ")" + order)).
+		WithArgs(firstBatchArgs...).
+		WillReturnRows(sqlmock.NewRows(columns).
+			AddRow(1, "first", "[]", "[]").
+			AddRow(1, "second", "[]", "[]").
+			AddRow(1000, "first", "[]", "[]"))
+	mock.ExpectQuery(regexp.QuoteMeta(selectNodes+"(?)"+order)).
+		WithArgs(fixtureWorkspaceID, 1001).
+		WillReturnRows(sqlmock.NewRows(columns).AddRow(1001, "last", "[]", "[]"))
+
+	nodes, err := cpctimelineUtils.LoadNodesByTemplateIDs(database, fixtureWorkspaceID, templateIDs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(nodes) != len(templateIDs) || len(nodes[1]) != 2 ||
+		nodes[1][0].ID != "first" || nodes[1][1].ID != "second" ||
+		nodes[2] == nil || len(nodes[2]) != 0 ||
+		len(nodes[1000]) != 1 || nodes[1000][0].ID != "first" ||
+		len(nodes[1001]) != 1 || nodes[1001][0].ID != "last" {
+		t.Fatal("批量节点没有按模板编号及节点顺序分组")
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
