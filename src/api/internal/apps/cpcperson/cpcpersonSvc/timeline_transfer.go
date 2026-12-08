@@ -35,27 +35,50 @@ func TimelineTransferOptions(
 				return err
 			}
 			result.SourceTemplateID, result.SourceTemplateName = *source.TemplateID, source.TemplateName
-			transfers, err := cpctimelineUtils.LoadTransfers(tx, workspaceID, *source.TemplateID)
+			targets, err := loadTimelineTransferOptions(tx, workspaceID, *source.TemplateID, audit)
 			if err != nil {
 				return err
 			}
-			for _, transfer := range transfers {
-				target, err := timelineTemplate(tx, workspaceID, transfer.TargetTemplateID)
-				if err != nil {
-					return err
-				}
-				value := strconv.FormatUint(target.ID, 10)
-				result.Targets = append(
-					result.Targets,
-					cpcpersonModels.Option{Value: value, Label: target.Name},
-				)
-				audit.ReturnedIDs = append(audit.ReturnedIDs, value)
-			}
-			audit.Conditions["operation"] = "transfer_options"
-			audit.ReturnedCount = int64(len(result.Targets))
+			result.Targets = targets
 			return nil
 		})
 	return result, err
+}
+
+func loadTimelineTransferOptions(
+	tx *gorm.DB, workspaceID string, sourceID uint64, audit *auditModels.Event,
+) ([]cpcpersonModels.Option, error) {
+	// 沿用已配置规则的校验及顺序，批量查询目标名称。
+	transfers, err := cpctimelineUtils.LoadTransfers(tx, workspaceID, sourceID)
+	if err != nil {
+		return nil, err
+	}
+	targetIDs := make([]uint64, 0, len(transfers))
+	for _, transfer := range transfers {
+		if transfer.TargetTemplateID == 0 {
+			return nil, invalid("请选择时间线模板")
+		}
+		targetIDs = append(targetIDs, transfer.TargetTemplateID)
+	}
+	names, err := cpctimelineUtils.LoadTemplateNames(tx, workspaceID, targetIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	// 保留规则顺序以及缺失目标的错误。
+	options := make([]cpcpersonModels.Option, 0, len(targetIDs))
+	for _, id := range targetIDs {
+		name, exists := names[id]
+		if !exists {
+			return nil, invalid("时间线模板不存在或不可访问")
+		}
+		value := strconv.FormatUint(id, 10)
+		options = append(options, cpcpersonModels.Option{Value: value, Label: name})
+		audit.ReturnedIDs = append(audit.ReturnedIDs, value)
+	}
+	audit.Conditions["operation"] = "transfer_options"
+	audit.ReturnedCount = int64(len(options))
+	return options, nil
 }
 
 // PreviewTimelineTransfer 仅生成预览，读取审计持久化后才返回快照。

@@ -128,6 +128,7 @@ API 侧先在业务事务中保存任务所需状态和操作审计，由 app �
 | 新增账号趋势 | [userSvc/management.go](src/api/internal/apps/user/userSvc/management.go) | `idx_users_created_at` 筛选 UTC 时间范围，按应用展示时区归日 |
 | 申报流程同步与排名 | [projectSvc](src/api/internal/apps/project/projectSvc/) | 空间、项目、状态组合条件及学生关联 |
 | 申报历史正文 | [application_versions.go](src/api/internal/apps/project/projectSvc/application_versions.go) | 操作、空间、对象编号及成功结果条件 |
+| 党建时间线目录、完整导出与转移选项 | [cpctimelineUtils](src/api/internal/apps/cpctimeline/cpctimelineUtils/) | 按空间及模板编号批量读取节点和目标名称。核对 `idx_cpc_timeline_nodes_position` 的排序和访问范围，以及目标名称查询的主键或空间索引访问范围 |
 
 索引定义只说明可选访问路径，实际覆盖情况以本次 EXPLAIN 为准。
 业务表出现 `ALL` 时继续调整；分页派生表有限行物化需要与业务全表扫描分别判断。

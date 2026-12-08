@@ -32,16 +32,18 @@ func timelineExport(
 		templateIDs = append(templateIDs, id)
 	}
 	sort.Slice(templateIDs, func(i, j int) bool { return templateIDs[i] < templateIDs[j] })
+	nodesByTemplate, err := cpctimelineUtils.LoadNodesByTemplateIDs(tx, workspaceID, templateIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	// 同名表头合并为一列，每个模板仍按自身稳定字段标识读取，避免模板间串值。
 	columns := map[uint64]map[string]map[string]int{}
 	definitions := map[uint64]map[string]cpctimelineModels.Node{}
 	allNodes := []cpctimelineModels.Node{}
 	headerIndex := map[string]int{}
 	for _, templateID := range templateIDs {
-		nodes, err := cpctimelineUtils.LoadNodes(tx, workspaceID, templateID)
-		if err != nil {
-			return nil, nil, err
-		}
+		nodes := nodesByTemplate[templateID]
 		columns[templateID] = map[string]map[string]int{}
 		definitions[templateID] = map[string]cpctimelineModels.Node{}
 		allNodes = append(allNodes, nodes...)

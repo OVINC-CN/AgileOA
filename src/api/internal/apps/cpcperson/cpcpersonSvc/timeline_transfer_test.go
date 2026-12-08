@@ -3,15 +3,74 @@ package cpcpersonSvc
 import (
 	"errors"
 	"net/http"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/DATA-DOG/go-sqlmock"
+
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/attachment/attachmentModels"
+	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/audit/auditModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/cpcperson/cpcpersonModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/cpctimeline/cpctimelineModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/config"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/response"
 )
+
+func TestLoadTimelineTransferOptionsBatchesNamesInRuleOrder(t *testing.T) {
+	const workspaceID = "w7m2k9p4s6n8c3x5"
+	for _, name := range []string{"configured", "missing", "empty"} {
+		t.Run(name, func(t *testing.T) {
+			database, mock := timelineTestDB(t)
+			rules := sqlmock.NewRows([]string{"target_template_id", "node_mappings"})
+			if name != "empty" {
+				rules.AddRow(30, "[]").AddRow(20, "[]")
+			}
+			mock.ExpectQuery(regexp.QuoteMeta(
+				"SELECT * FROM `cpc_timeline_template_transfers` WHERE workspace_id = ? AND "+
+					"source_template_id = ? ORDER BY position ASC, target_template_id ASC",
+			)).WithArgs(workspaceID, 10).WillReturnRows(rules)
+			if name != "empty" {
+				names := sqlmock.NewRows([]string{"id", "name"}).AddRow(20, "目标乙")
+				if name == "configured" {
+					names.AddRow(30, "目标甲")
+				}
+				mock.ExpectQuery(regexp.QuoteMeta(
+					"SELECT id, name FROM `cpc_timeline_templates` WHERE workspace_id = ? AND id IN (?,?)",
+				)).WithArgs(workspaceID, 30, 20).WillReturnRows(names)
+			}
+
+			audit := &auditModels.Event{Conditions: auditModels.Snapshot{}}
+			options, err := loadTimelineTransferOptions(database, workspaceID, 10, audit)
+			switch name {
+			case "configured":
+				want := []cpcpersonModels.Option{
+					{Value: "30", Label: "目标甲"},
+					{Value: "20", Label: "目标乙"},
+				}
+				if err != nil || !reflect.DeepEqual(options, want) ||
+					!reflect.DeepEqual(audit.ReturnedIDs, []string{"30", "20"}) ||
+					audit.ReturnedCount != 2 || audit.Conditions["operation"] != "transfer_options" {
+					t.Fatalf("转移选项和审计应按配置顺序返回：%v，%+v，%v", options, audit, err)
+				}
+			case "missing":
+				var businessErr *response.BusinessError
+				if !errors.As(err, &businessErr) || businessErr.Status != http.StatusBadRequest ||
+					businessErr.Message != "时间线模板不存在或不可访问" {
+					t.Fatalf("配置目标缺失时应返回原业务错误：%v", err)
+				}
+			case "empty":
+				if err != nil || options == nil || len(options) != 0 || audit.ReturnedCount != 0 {
+					t.Fatalf("没有规则时应返回空选项：%v，%v", options, err)
+				}
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
 
 func transferPreviewFixture() (
 	cpcpersonModels.Info, cpcpersonModels.TimelineData, []cpctimelineModels.Node,

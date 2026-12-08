@@ -31,6 +31,10 @@ func timelineTestDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 func TestFullExportUsesNodeOrderWithoutSharingPersonValues(t *testing.T) {
 	database, mock := timelineTestDB(t)
 	const workspaceID = "w7m2k9p4s6n8c3x5"
+	nodeRows := sqlmock.NewRows([]string{
+		"id", "timeline_template_id", "node_id", "name", "time_field_id",
+		"field_definitions", "validation_rules", "position",
+	})
 	for _, templateID := range []int{1, 2} {
 		dateID := "date"
 		if templateID == 2 {
@@ -38,22 +42,14 @@ func TestFullExportUsesNodeOrderWithoutSharingPersonValues(t *testing.T) {
 		}
 		fields := `[{"id":"` + dateID + `","name":"发生时间","type":"date","required":true},` +
 			`{"id":"confirmed","name":"已确认","type":"boolean","required":false}]`
-		nodeRows := sqlmock.NewRows([]string{
-			"id",
-			"node_id",
-			"name",
-			"time_field_id",
-			"field_definitions",
-			"validation_rules",
-			"position",
-		}).AddRow(templateID+6, "shared", "虚构节点", dateID, fields, "[]", 1)
+		nodeRows.AddRow(templateID+6, templateID, "shared", "虚构节点", dateID, fields, "[]", 1)
 		if templateID == 1 {
-			nodeRows.AddRow(3, "next", "后续节点", dateID, fields, "[]", 2)
+			nodeRows.AddRow(3, 1, "next", "后续节点", dateID, fields, "[]", 2)
 		}
-		mock.ExpectQuery("SELECT .* FROM `cpc_timeline_template_nodes`").
-			WithArgs(workspaceID, templateID).
-			WillReturnRows(nodeRows)
 	}
+	mock.ExpectQuery("SELECT .* FROM `cpc_timeline_template_nodes`").
+		WithArgs(workspaceID, 1, 2).
+		WillReturnRows(nodeRows)
 	mock.ExpectQuery("SELECT .* FROM `cpc_person_timeline_nodes`").
 		WithArgs(workspaceID, 11, 22, 33, 1, 2).
 		WillReturnRows(sqlmock.NewRows([]string{
@@ -93,8 +89,8 @@ func TestFullExportResolvesCurrentStudentDatesAndIgnoresHistoricalValues(t *test
 	mock.ExpectQuery("SELECT .* FROM `cpc_timeline_template_nodes`").
 		WithArgs(workspaceID, 1).
 		WillReturnRows(sqlmock.NewRows([]string{
-			"node_id", "field_definitions", "validation_rules",
-		}).AddRow("reference", fields, "[]"))
+			"timeline_template_id", "node_id", "field_definitions", "validation_rules",
+		}).AddRow(1, "reference", fields, "[]"))
 	mock.ExpectQuery("SELECT .* FROM `cpc_person_timeline_nodes`").
 		WithArgs(workspaceID, 10, 20, 30, 40, 1).
 		WillReturnRows(sqlmock.NewRows([]string{
