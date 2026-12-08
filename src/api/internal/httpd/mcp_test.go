@@ -67,6 +67,22 @@ func TestMCPCatalogOnlyExposesRegisteredJSONQueries(t *testing.T) {
 			(tool.Tool.Name != "get_user_info" || len(tool.Parameters) != 0) {
 			t.Fatal("当前用户查询应使用 get_user_info 且无需参数")
 		}
+		if tool.Path == mcpWorkspaceQueryPrefix+"/projects" ||
+			tool.Path == mcpWorkspaceQueryPrefix+"/projects/{id}" {
+			output, err := json.Marshal(tool.Tool.OutputSchema)
+			if err != nil {
+				t.Fatal(err)
+			}
+			detail := strings.HasSuffix(tool.Path, "/{id}")
+			for _, field := range []string{"detail_names", "approval_steps", "attachment_ids"} {
+				if strings.Contains(string(output), `"`+field+`"`) != detail {
+					t.Fatalf("项目列表与详情字段不匹配：%s %s", tool.Tool.Name, field)
+				}
+			}
+			if detail && tool.Tool.Name != "get_workspace_projects_by_id" {
+				t.Fatalf("项目详情工具名称不匹配：%s", tool.Tool.Name)
+			}
+		}
 		if tool.Path == mcpWorkspaceQueryPrefix+"/monthly-work" ||
 			tool.Path == mcpWorkspaceQueryPrefix+"/cpc-monthly-work" {
 			properties := input["properties"].(map[string]any)
@@ -81,6 +97,8 @@ func TestMCPCatalogOnlyExposesRegisteredJSONQueries(t *testing.T) {
 	for _, path := range []string{
 		"/v1/user-info", "/v1/workspaces", "/v1/workspaces/{workspace_id}",
 		"/v1/workspaces/{workspace_id}/students",
+		mcpWorkspaceQueryPrefix + "/projects",
+		mcpWorkspaceQueryPrefix + "/projects/{id}",
 		"/v1/workspaces/{workspace_id}/students/{id}/sensitive",
 		"/v1/workspaces/{workspace_id}/cpc-people/{id}/timeline",
 		"/v1/workspaces/{workspace_id}/monthly-work/owners",
@@ -96,6 +114,7 @@ func TestMCPCatalogOnlyExposesRegisteredJSONQueries(t *testing.T) {
 		"/v1/workspaces/{workspace_id}/students/export",
 		"/v1/workspaces/{workspace_id}/students/template",
 		"/v1/workspaces/{workspace_id}/attachments/{id}/download",
+		mcpWorkspaceQueryPrefix + "/student-service/projects/{id}",
 	} {
 		if paths[path] {
 			t.Fatalf("错误暴露了查询范围外接口：%s", path)

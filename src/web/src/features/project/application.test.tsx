@@ -509,13 +509,87 @@ it('填报管理的姓名和学号位于前两列，点击姓名打开对应申�
   );
 });
 
+it('申报预览读取失败可以重试，项目失去资格时刷新候选', async () => {
+  const projectPath = `/v1/workspaces/${workspaceID}/student-service/projects`;
+  const option = { id: 12, name: '年度服务奖', year: 2026 };
+  let eligible = true;
+  let attempts = 0;
+  const request = vi.fn((path: string) => {
+    if (path.startsWith(`${projectPath}?`)) {
+      return eligible ? respond({ ...list, items: [option], total: 1 }) : respond(list);
+    }
+    if (path === `${projectPath}/12`) {
+      attempts++;
+      eligible = attempts === 1;
+      return Response.json(
+        {
+          trace: '4bf92f3577b34da6a3ce929d0e0e4736',
+          error_msg: eligible ? '服务暂时不可用' : '记录不存在或不可访问',
+          data: null,
+        },
+        { status: eligible ? 503 : 404 },
+      );
+    }
+    throw new Error('未预期的业务请求');
+  });
+  stubApplicationFetch(request);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ApplicationDrawer
+        workspaceID={workspaceID}
+        studentID={7}
+        scope="mine"
+        record={null}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const picker = screen.getByRole('combobox', { name: '申报项目' });
+  await user.click(picker);
+  await user.click(await screen.findByRole('option', { name: '2026 · 年度服务奖' }));
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+  await user.click(await screen.findByRole('button', { name: '重试' }));
+  await waitFor(() => {
+    const listReads = request.mock.calls.filter(([path]) => path.startsWith(`${projectPath}?`));
+    expect(listReads.length).toBeGreaterThanOrEqual(2);
+  });
+  expect(attempts).toBe(2);
+  expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '保存' })).toBeDisabled();
+});
+
 it('我的申报和我的审核通过各自首列打开详情，新建申报使用底部分区', async () => {
   const record = { ...rejectedApplication, can_edit: false, can_approve: false };
   const mineDetail = `/v1/workspaces/${workspaceID}/student-service/project-applications/${String(record.id)}`;
   const reviewDetail = `/v1/workspaces/${workspaceID}/student-service/project-reviews/${String(record.id)}`;
-  const request = vi.fn((path: string) => {
+  const projects = [
+    { id: 12, name: '年度服务奖', year: 2026 },
+    { id: 13, name: '年度实践奖', year: 2026 },
+  ];
+  const projectPath = `/v1/workspaces/${workspaceID}/student-service/projects`;
+  let oldProjectSignal: AbortSignal | null | undefined;
+  let completeOldPreview: ((response: Response) => void) | undefined;
+  const preview = {
+    description: '实践奖申报要求',
+    self_apply_deadline: null,
+    score_calculation_enabled: false,
+    detail_names: ['专业实践'],
+    approval_steps: [
+      { kind: 'class_position', reviewer_label: '班长', sign_mode: 'any', allow_edit: true },
+    ],
+  };
+  const request = vi.fn((path: string, options: RequestInit) => {
     if (path === mineDetail || path === reviewDetail) return respond(record);
-    if (path.includes('/student-service/projects?')) return respond(list);
+    if (path.startsWith(`${projectPath}?`))
+      return respond({ ...list, items: projects, total: projects.length });
+    if (path === `${projectPath}/12`) {
+      oldProjectSignal = options.signal;
+      return new Promise<Response>((resolve) => {
+        completeOldPreview = resolve;
+      });
+    }
+    if (path === `${projectPath}/13`) return respond({ ...preview, id: 13 });
     if (path.includes('/filter-options')) return respond(filters);
     return respond({ ...list, items: [record], total: 1 });
   });
@@ -525,7 +599,7 @@ it('我的申报和我的审核通过各自首列打开详情，新建申报使�
       {
         element: (
           <PageNavigationHarness workspaceID={workspaceID} actions={[]} studentService>
-            <Outlet context={{ workspaceID }} />
+            <Outlet context={{ workspaceID, studentID: record.student_id }} />
           </PageNavigationHarness>
         ),
         children: [{ path: '/student-service/projects', Component: StudentAwardsPage }],
@@ -567,10 +641,26 @@ it('我的申报和我的审核通过各自首列打开详情，新建申报使�
       .getAllByRole('tab')
       .map((tab) => tab.textContent),
   ).toEqual(['主要信息', '审批流程', '流转记录']);
-  const statement = create.getByRole('textbox', { name: '申报说明' });
+  const save = create.getByRole('button', { name: '保存' });
+  expect(save).toBeDisabled();
+  expect(request.mock.calls.some(([path]) => path.startsWith(`${projectPath}/`))).toBe(false);
+  const projectPicker = create.getByRole('combobox', { name: '申报项目' });
+  await user.click(projectPicker);
+  await user.click(await screen.findByRole('option', { name: '2026 · 年度服务奖' }));
+  expect(save).toBeDisabled();
+  expect(create.queryByRole('textbox', { name: '申报说明' })).not.toBeInTheDocument();
+  await user.click(projectPicker);
+  await user.click(await screen.findByRole('option', { name: '2026 · 年度实践奖' }));
+  expect(await create.findByText(preview.description)).toBeVisible();
+  expect(oldProjectSignal?.aborted).toBe(true);
+  completeOldPreview?.(respond({ ...preview, id: 12, description: '旧奖项说明' }));
+  expect(create.queryByText('旧奖项说明')).not.toBeInTheDocument();
+  expect(save).toBeEnabled();
+  const statement = await create.findByRole('textbox', { name: '申报说明' });
   await user.type(statement, '未保存的申报说明');
   await user.click(within(tabs).getByRole('tab', { name: '审批流程' }));
   expect(create.getByRole('tabpanel', { name: '审批流程' })).toBeVisible();
+  expect(create.getByText('班长')).toBeVisible();
   await user.keyboard('{ArrowRight}');
   expect(create.getByRole('tabpanel', { name: '流转记录' })).toBeVisible();
   await user.keyboard('{Home}');

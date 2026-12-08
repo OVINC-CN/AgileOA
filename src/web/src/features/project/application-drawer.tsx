@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Pencil, Save, Send, Undo2 } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { Check, Pencil, RefreshCw, Save, Send, Undo2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { ErrorMessage } from '@/components/error-message';
 import { TableTimestamp } from '@/components/table-timestamp';
@@ -12,7 +12,7 @@ import { DrawerTabs } from '@/components/ui/drawer-tabs';
 import { FileUploadButton } from '@/components/ui/file-upload-button';
 import { Label } from '@/components/ui/label';
 import { SearchSelect } from '@/components/ui/search-select';
-import { type Project, projectKey } from '@/features/project/api';
+import { projectKey } from '@/features/project/api';
 import {
   type Application,
   type ApplicationAttachment,
@@ -23,7 +23,10 @@ import {
   changeApplication,
   createApplication,
   deleteApplicationAttachment,
+  studentProjectListKey,
+  type StudentProjectOption,
   studentProjectOptions,
+  studentProjectPreviewOptions,
   uploadApplicationAttachment,
 } from '@/features/project/application-api';
 import {
@@ -35,6 +38,7 @@ import {
 import { ApplicationContentVersions } from '@/features/project/application-content-versions';
 import { ApplicationFlow, ApplicationHistory } from '@/features/project/application-timeline';
 import { validateUniqueDetailNames } from '@/features/project/detail-validation';
+import { ApiError } from '@/lib/api';
 import { useApiAction } from '@/lib/api-action';
 import { uploadHint, type UploadUpdate, validateUploadFile } from '@/lib/file-upload';
 import { formatValue } from '@/lib/format';
@@ -72,11 +76,13 @@ const storedContent = (record: Application) =>
 
 export function ApplicationDrawer({
   workspaceID,
+  studentID = 0,
   scope,
   record: initialRecord,
   onClose,
 }: {
   workspaceID: string;
+  studentID?: number;
   scope: ApplicationScope;
   record: Application | null;
   onClose: () => void;
@@ -92,7 +98,7 @@ export function ApplicationDrawer({
   );
   const [tab, setTab] = useState('main');
   const [keyword, setKeyword] = useState('');
-  const [project, setProject] = useState<Project | null>(null);
+  const [selection, setSelection] = useState<StudentProjectOption | null>(null);
   const decisionDrawer = useRef<DrawerHandle>(null);
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null);
   const [comment, setComment] = useState('');
@@ -123,16 +129,27 @@ export function ApplicationDrawer({
   const action = useApiAction();
   const files = useApiAction();
   const busy = action.pending || files.pending;
+  const choosing = record === null && studentID > 0;
+  const projects = useQuery({
+    ...studentProjectOptions(workspaceID, studentID, keyword),
+    enabled: choosing,
+  });
+  const preview = useQuery({
+    ...studentProjectPreviewOptions(workspaceID, studentID, selection?.id ?? 0),
+    enabled: choosing && selection !== null,
+  });
+  const unavailable = choosing && preview.error instanceof ApiError && preview.error.status === 404;
+  useEffect(() => {
+    if (unavailable)
+      void client.invalidateQueries({ queryKey: studentProjectListKey(workspaceID, studentID) });
+  }, [client, studentID, unavailable, workspaceID]);
+  const project = preview.isSuccess && !preview.isFetching ? preview.data : undefined;
   const calculationEnabled =
-    record?.score_calculation_enabled ?? project?.score_calculation?.enabled ?? false;
+    record?.score_calculation_enabled ?? project?.score_calculation_enabled ?? false;
   const needsSave =
     !record ||
     JSON.stringify(contentOf(values, items, calculationEnabled)) !==
       JSON.stringify(storedContent(record));
-  const projects = useQuery({
-    ...studentProjectOptions(workspaceID, keyword),
-    enabled: record === null,
-  });
   // 通知刷新同步最新详情，正在编辑或提交时保留当前表单与关闭保护。
   if (initialRecord !== syncedRecord && !editing && !busy) {
     setSyncedRecord(initialRecord);
@@ -142,12 +159,17 @@ export function ApplicationDrawer({
       setItems(detailsOf(initialRecord));
     }
   }
-  const options = (projects.data?.items ?? []).map((item) => ({
-    value: String(item.id),
-    label: `${String(item.year)} · ${item.name}`,
-  }));
-  if (project && !options.some((item) => item.value === String(project.id)))
-    options.push({ value: String(project.id), label: `${String(project.year)} · ${project.name}` });
+  const options = (projects.data?.items ?? [])
+    .filter((item) => !unavailable || item.id !== selection?.id)
+    .map((item) => ({
+      value: String(item.id),
+      label: `${String(item.year)} · ${item.name}`,
+    }));
+  if (selection && !unavailable && !options.some((item) => item.value === String(selection.id)))
+    options.push({
+      value: String(selection.id),
+      label: `${String(selection.year)} · ${selection.name}`,
+    });
 
   const accept = async (next: Application, resetForm: boolean) => {
     setRecord(next);
@@ -340,11 +362,24 @@ export function ApplicationDrawer({
         footer={
           editing ? (
             <>
+              {record === null && preview.isError && !unavailable ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={preview.isFetching}
+                  onClick={() => {
+                    void preview.refetch();
+                  }}
+                >
+                  <RefreshCw aria-hidden="true" />
+                  重试
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant={reapplying ? 'outline' : 'default'}
                 loading={action.isPending('save')}
-                disabled={busy || (record !== null && !record.can_edit)}
+                disabled={busy || (record ? !record.can_edit : !project)}
                 onClick={save}
               >
                 <Save aria-hidden="true" />
@@ -448,16 +483,23 @@ export function ApplicationDrawer({
                 id="application-project"
                 label="申报项目"
                 className="w-full"
-                value={project ? String(project.id) : ''}
+                value={selection && !unavailable ? String(selection.id) : ''}
                 options={options}
                 loading={projects.isFetching}
                 disabled={busy}
                 onSearchChange={setKeyword}
                 onValueChange={(id) => {
-                  setProject(projects.data?.items.find((item) => item.id === Number(id)) ?? null);
+                  if (selection?.id === Number(id)) return;
+                  setSelection(projects.data?.items.find((item) => item.id === Number(id)) ?? null);
                   setItems([]);
+                  setValues((current) => ({ ...current, rank: null, score: null }));
                 }}
               />
+              {selection && preview.isFetching ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  正在读取申报设置
+                </p>
+              ) : null}
               {project ? (
                 <p className="text-xs leading-5 wrap-anywhere whitespace-pre-wrap text-muted-foreground">
                   {formatValue(project.description)}
@@ -485,7 +527,7 @@ export function ApplicationDrawer({
               </p>
             </div>
           ) : null}
-          {editing ? (
+          {editing && (record || project) ? (
             <ApplicationContentEditor
               values={values}
               items={items}

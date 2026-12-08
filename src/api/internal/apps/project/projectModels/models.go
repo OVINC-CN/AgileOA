@@ -196,15 +196,77 @@ type Query struct {
 	Grades          []string
 }
 
+type ProjectOption struct {
+	// ID 是项目编号。
+	ID uint64 `json:"id" example:"1"`
+	// Name 是项目名称。
+	Name string `json:"name" example:"优秀学生"`
+	// Year 是项目归属年份。
+	Year int `json:"year" example:"2026"`
+}
+
+type ProjectSummary struct {
+	ProjectOption
+	// Description 是项目说明。
+	Description string `json:"description" example:"年度评选项目"`
+	// AllowSelfApply 表示是否允许学生新建申报。
+	AllowSelfApply bool `json:"allow_self_apply" example:"false"`
+	// SelfApplyDeadline 是自行申报截止时间。
+	SelfApplyDeadline *time.Time `json:"self_apply_deadline" example:"2026-12-31T15:59:00Z" extensions:"x-nullable"`
+	// Revision 是并发修改版本。
+	Revision uint64 `json:"revision" example:"1"`
+	// CreatedAt 是创建时间。
+	CreatedAt time.Time `json:"created_at" example:"2026-01-01T00:00:00Z"`
+	// UpdatedAt 是更新时间。
+	UpdatedAt time.Time `json:"updated_at" example:"2026-01-01T00:00:00Z"`
+}
+
 type ProjectList struct {
 	// Items 按项目名称、归属年份升序及编号倒序排列。
-	Items []ProjectInfo `json:"items"`
+	Items []ProjectSummary `json:"items"`
 	// Total 是符合条件的项目总数。
 	Total int64 `json:"total" example:"1"`
 	// Page 是当前页码。
 	Page int `json:"page" example:"1"`
 	// PageSize 是每页条数。
 	PageSize int `json:"page_size" example:"10"`
+}
+
+type StudentProjectList struct {
+	// Items 是当前学生可新建申报的项目，按编号倒序排列。
+	Items []ProjectOption `json:"items"`
+	// Total 是符合条件的项目总数。
+	Total int64 `json:"total" example:"1"`
+	// Page 是当前页码。
+	Page int `json:"page" example:"1"`
+	// PageSize 是每页条数。
+	PageSize int `json:"page_size" example:"10"`
+}
+
+type ProjectApprovalPreview struct {
+	// Kind 是审批人类型。
+	Kind string `json:"kind" example:"class_position"`
+	// ReviewerLabel 是审批人显示名称。
+	ReviewerLabel string `json:"reviewer_label" example:"班长"`
+	// SignMode 是签署方式。
+	SignMode string `json:"sign_mode" example:"any"`
+	// AllowEdit 表示本级审批人是否可编辑内容。
+	AllowEdit bool `json:"allow_edit" example:"true"`
+}
+
+type StudentProjectPreview struct {
+	// ID 是项目编号。
+	ID uint64 `json:"id" example:"1"`
+	// Description 是项目说明。
+	Description string `json:"description" example:"年度评选项目"`
+	// SelfApplyDeadline 是自行申报截止时间。
+	SelfApplyDeadline *time.Time `json:"self_apply_deadline" example:"2026-12-31T15:59:00Z" extensions:"x-nullable"`
+	// DetailNames 是当前项目配置的可选子项名称。
+	DetailNames []string `json:"detail_names" example:"志愿服务,社会实践"`
+	// ScoreCalculationEnabled 表示总分与排名从项目配置计算。
+	ScoreCalculationEnabled bool `json:"score_calculation_enabled" example:"true"`
+	// ApprovalSteps 是按顺序执行的审批节点预览。
+	ApprovalSteps []ProjectApprovalPreview `json:"approval_steps"`
 }
 
 type ParticipationList struct {
@@ -270,6 +332,12 @@ type FileData struct {
 
 type ProjectResponse struct{ response.Envelope[ProjectInfo] }
 type ProjectListResponse struct{ response.Envelope[ProjectList] }
+type StudentProjectListResponse struct {
+	response.Envelope[StudentProjectList]
+}
+type StudentProjectPreviewResponse struct {
+	response.Envelope[StudentProjectPreview]
+}
 type ParticipationResponse struct {
 	response.Envelope[ParticipationInfo]
 }

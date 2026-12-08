@@ -63,6 +63,16 @@ const version = {
   created_at: z.iso.datetime({ offset: true }),
   updated_at: z.iso.datetime({ offset: true }),
 };
+const projectSummarySchema = projectInput
+  .pick({
+    name: true,
+    year: true,
+    description: true,
+    allow_self_apply: true,
+    self_apply_deadline: true,
+  })
+  .extend(version);
+export const projectOptionSchema = projectSummarySchema.pick({ id: true, name: true, year: true });
 export const projectSchema = projectInput.extend({
   ...version,
   attachment_ids: z.array(z.number().int().positive()),
@@ -116,6 +126,7 @@ const optionSchema = z.object({ value: z.number().int().positive(), label: z.str
 const templateSchema = spreadsheetFileSchema.extend({
   filename: z.enum(['projects.xlsx', 'project-participations.xlsx']),
 });
+export type ProjectSummary = z.infer<typeof projectSummarySchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type ProjectInput = z.infer<typeof projectInput>;
 export type ParticipationSummary = z.infer<typeof participationSummarySchema>;
@@ -171,11 +182,19 @@ export const projectListOptions = (
     queryFn: ({ signal }) =>
       apiGet(
         `${base(workspaceID)}/projects?${parameters(projectListFilters(filters), page, size)}`,
-        list(projectSchema),
+        list(projectSummarySchema),
         signal,
       ),
     retry: false,
   });
+export const projectDetailOptions = (workspaceID: string, id: number) =>
+  queryOptions({
+    queryKey: [...projectKey(workspaceID), 'detail', id],
+    queryFn: ({ signal }) =>
+      apiGet(`${base(workspaceID)}/projects/${String(id)}`, projectSchema, signal),
+    retry: false,
+  });
+
 export const participationListOptions = (
   workspaceID: string,
   filters: ProjectFilters,
@@ -285,7 +304,7 @@ export function saveParticipation(
 }
 export function deleteRecord(
   workspaceID: string,
-  record: Project | ParticipationSummary,
+  record: Pick<ProjectSummary, 'id' | 'revision'>,
   participation: boolean,
 ) {
   return apiDelete(

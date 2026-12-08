@@ -151,6 +151,10 @@ func check() error {
 			path == "/v1/workspaces/{workspace_id}/student-service/projects" {
 			expectedStatuses = []string{"200", "400"}
 		}
+		if method == "get" && (path == "/v1/workspaces/{workspace_id}/projects/{id}" ||
+			path == "/v1/workspaces/{workspace_id}/student-service/projects/{id}") {
+			expectedStatuses = []string{"200", "400", "401", "403", "404", "503"}
+		}
 		if method == "post" && strings.HasSuffix(path, "/score-preview") {
 			expectedStatuses = []string{"200", "400", "401", "403", "404", "409", "503"}
 		}

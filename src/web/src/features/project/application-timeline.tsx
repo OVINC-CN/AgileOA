@@ -26,7 +26,7 @@ export function ApplicationFlow({
   preview,
 }: {
   record: Application | null;
-  preview: ApprovalStep[];
+  preview: Pick<ApprovalStep, 'kind' | 'reviewer_label' | 'sign_mode' | 'allow_edit'>[];
 }) {
   const steps: FlowNode[] =
     record?.steps ??

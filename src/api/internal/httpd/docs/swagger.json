@@ -10163,7 +10163,7 @@
         },
         "/v1/workspaces/{workspace_id}/projects": {
             "get": {
-                "description": "项目按归属年份维护；学生申报可配置条件和纯公式计算总分，获奖记录仍独立录入；操作在工作空间锁内重新授权，审计提交后返回。\n按项目名称正序、归属年份正序、ID 逆序排列。",
+                "description": "项目按归属年份维护；学生申报可配置条件和纯公式计算总分，获奖记录仍独立录入；操作在工作空间锁内重新授权，审计提交后返回。\n仅返回项目摘要，按项目名称正序、归属年份正序、ID 逆序排列。",
                 "produces": [
                     "application/json"
                 ],
@@ -10773,6 +10773,70 @@
             }
         },
         "/v1/workspaces/{workspace_id}/projects/{id}": {
+            "get": {
+                "description": "使用查看评优项目权限，返回可选子项、审批、分数计算及已完成的附件编号。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "评奖评优"
+                ],
+                "summary": "查看评优项目详情",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "工作空间编号",
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目编号",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "审计提交后返回",
+                        "schema": {
+                            "$ref": "#/definitions/projectModels.ProjectResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "项目编号无效",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "请先登录",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "没有操作权限",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "项目不存在或不可访问",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "服务暂时不可用",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    }
+                }
+            },
             "put": {
                 "description": "开启总分计算即忽略手填总分和排名；ranking_dimensions 支持学历、年级、专业、班级的任意组合，空数组为全奖项统一排名；保存后后台重排全部已通过申报，入队失败回滚。\n在工作空间锁内复核修改权限及版本，同时维护 detail_names；已被评分引用的子项名称不可移除。\n允许自行申报时必须填写 self_apply_deadline；每次保存重新调度，截止时间变更后旧任务失效。\n审批级别、处理人或签署方式变更后，未完成申报清空有效签署并从新流程第一级重新审批；草稿仍为草稿，已通过申报保留最终流程。仅修改每级 allow_edit 时同步未完成申报并提升版本，保留进度和签署；省略保留原值。项目内容及申报开关实时读取最新配置。",
                 "consumes": [
@@ -13598,11 +13662,77 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/projectModels.ProjectListResponse"
+                            "$ref": "#/definitions/projectModels.StudentProjectListResponse"
                         }
                     },
                     "400": {
                         "description": "筛选或分页参数无效",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/workspaces/{workspace_id}/student-service/projects/{id}": {
+            "get": {
+                "description": "仅允许绑定空间的在籍学生访问本人仍可新建申报的项目。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "评奖评优申报"
+                ],
+                "summary": "查看可申报项目配置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "工作空间编号",
+                        "name": "workspace_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "项目编号",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "审计提交后返回",
+                        "schema": {
+                            "$ref": "#/definitions/projectModels.StudentProjectPreviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "项目编号无效",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "请先登录",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "没有操作权限",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "项目不存在或不可申报",
+                        "schema": {
+                            "$ref": "#/definitions/accessModels.EmptyResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "服务暂时不可用",
                         "schema": {
                             "$ref": "#/definitions/accessModels.EmptyResponse"
                         }
@@ -22420,6 +22550,31 @@
                 }
             }
         },
+        "projectModels.ProjectApprovalPreview": {
+            "type": "object",
+            "properties": {
+                "allow_edit": {
+                    "description": "AllowEdit 表示本级审批人是否可编辑内容。",
+                    "type": "boolean",
+                    "example": true
+                },
+                "kind": {
+                    "description": "Kind 是审批人类型。",
+                    "type": "string",
+                    "example": "class_position"
+                },
+                "reviewer_label": {
+                    "description": "ReviewerLabel 是审批人显示名称。",
+                    "type": "string",
+                    "example": "班长"
+                },
+                "sign_mode": {
+                    "description": "SignMode 是签署方式。",
+                    "type": "string",
+                    "example": "any"
+                }
+            }
+        },
         "projectModels.ProjectInfo": {
             "type": "object",
             "properties": {
@@ -22515,7 +22670,7 @@
                     "description": "Items 按项目名称、归属年份升序及编号倒序排列。",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/projectModels.ProjectInfo"
+                        "$ref": "#/definitions/projectModels.ProjectSummary"
                     }
                 },
                 "page": {
@@ -22556,6 +22711,26 @@
                     "description": "Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。",
                     "type": "string",
                     "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+            }
+        },
+        "projectModels.ProjectOption": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID 是项目编号。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "name": {
+                    "description": "Name 是项目名称。",
+                    "type": "string",
+                    "example": "优秀学生"
+                },
+                "year": {
+                    "description": "Year 是项目归属年份。",
+                    "type": "integer",
+                    "example": 2026
                 }
             }
         },
@@ -22642,6 +22817,57 @@
                     "description": "Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。",
                     "type": "string",
                     "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+            }
+        },
+        "projectModels.ProjectSummary": {
+            "type": "object",
+            "properties": {
+                "allow_self_apply": {
+                    "description": "AllowSelfApply 表示是否允许学生新建申报。",
+                    "type": "boolean",
+                    "example": false
+                },
+                "created_at": {
+                    "description": "CreatedAt 是创建时间。",
+                    "type": "string",
+                    "example": "2026-01-01T00:00:00Z"
+                },
+                "description": {
+                    "description": "Description 是项目说明。",
+                    "type": "string",
+                    "example": "年度评选项目"
+                },
+                "id": {
+                    "description": "ID 是项目编号。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "name": {
+                    "description": "Name 是项目名称。",
+                    "type": "string",
+                    "example": "优秀学生"
+                },
+                "revision": {
+                    "description": "Revision 是并发修改版本。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "self_apply_deadline": {
+                    "description": "SelfApplyDeadline 是自行申报截止时间。",
+                    "type": "string",
+                    "x-nullable": true,
+                    "example": "2026-12-31T15:59:00Z"
+                },
+                "updated_at": {
+                    "description": "UpdatedAt 是更新时间。",
+                    "type": "string",
+                    "example": "2026-01-01T00:00:00Z"
+                },
+                "year": {
+                    "description": "Year 是项目归属年份。",
+                    "type": "integer",
+                    "example": 2026
                 }
             }
         },
@@ -22911,6 +23137,125 @@
                     "items": {
                         "$ref": "#/definitions/projectModels.Statistic"
                     },
+                    "x-nullable": true
+                },
+                "error_msg": {
+                    "description": "ErrorMsg 是简体中文错误说明；请求成功时为空字符串。",
+                    "type": "string",
+                    "example": ""
+                },
+                "trace": {
+                    "description": "Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。",
+                    "type": "string",
+                    "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+            }
+        },
+        "projectModels.StudentProjectList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "description": "Items 是当前学生可新建申报的项目，按编号倒序排列。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/projectModels.ProjectOption"
+                    }
+                },
+                "page": {
+                    "description": "Page 是当前页码。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "page_size": {
+                    "description": "PageSize 是每页条数。",
+                    "type": "integer",
+                    "example": 10
+                },
+                "total": {
+                    "description": "Total 是符合条件的项目总数。",
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
+        "projectModels.StudentProjectListResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "Data 是接口业务数据，结构由具体接口定义。",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/projectModels.StudentProjectList"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "error_msg": {
+                    "description": "ErrorMsg 是简体中文错误说明；请求成功时为空字符串。",
+                    "type": "string",
+                    "example": ""
+                },
+                "trace": {
+                    "description": "Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。",
+                    "type": "string",
+                    "example": "4bf92f3577b34da6a3ce929d0e0e4736"
+                }
+            }
+        },
+        "projectModels.StudentProjectPreview": {
+            "type": "object",
+            "properties": {
+                "approval_steps": {
+                    "description": "ApprovalSteps 是按顺序执行的审批节点预览。",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/projectModels.ProjectApprovalPreview"
+                    }
+                },
+                "description": {
+                    "description": "Description 是项目说明。",
+                    "type": "string",
+                    "example": "年度评选项目"
+                },
+                "detail_names": {
+                    "description": "DetailNames 是当前项目配置的可选子项名称。",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "志愿服务",
+                        "社会实践"
+                    ]
+                },
+                "id": {
+                    "description": "ID 是项目编号。",
+                    "type": "integer",
+                    "example": 1
+                },
+                "score_calculation_enabled": {
+                    "description": "ScoreCalculationEnabled 表示总分与排名从项目配置计算。",
+                    "type": "boolean",
+                    "example": true
+                },
+                "self_apply_deadline": {
+                    "description": "SelfApplyDeadline 是自行申报截止时间。",
+                    "type": "string",
+                    "x-nullable": true,
+                    "example": "2026-12-31T15:59:00Z"
+                }
+            }
+        },
+        "projectModels.StudentProjectPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "description": "Data 是接口业务数据，结构由具体接口定义。",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/projectModels.StudentProjectPreview"
+                        }
+                    ],
                     "x-nullable": true
                 },
                 "error_msg": {

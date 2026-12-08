@@ -4,7 +4,7 @@ import { studentAwardsTabs as tabs } from '@/features/student-service/navigation
 import { useNavigationTabs } from '@/lib/navigation-tabs';
 
 export function StudentAwardsPage() {
-  const { workspaceID } = useStudentServiceContext();
+  const { workspaceID, studentID } = useStudentServiceContext();
   const { selected } = useNavigationTabs(tabs);
   const tab = selected?.value ?? 'mine';
   const scope = tab === 'mine' ? 'mine' : 'student-reviews';
@@ -16,6 +16,7 @@ export function StudentAwardsPage() {
       <ApplicationList
         key={`${workspaceID}:${scope}`}
         workspaceID={workspaceID}
+        studentID={studentID}
         scope={scope}
         panelID={`student-awards-panel-${tab}`}
         panelLabel={selected?.label ?? tabs[0].label}

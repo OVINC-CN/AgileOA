@@ -241,39 +241,43 @@ describe('评奖评优', () => {
   });
 
   it('奖项管理将年份合入固定项目首列，点击项目打开只读详情', async () => {
-    const project: Project = {
+    const summary = {
       allow_self_apply: false,
       self_apply_deadline: null,
-      approval_steps: [],
       id: 1,
       name: '虚构项目',
       year: 2026,
       description: '',
-      detail_names: ['志愿服务', '社会实践'],
-      attachment_ids: [],
       revision: 1,
       created_at: record.created_at,
       updated_at: record.updated_at,
     };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((path: string) =>
-        Promise.resolve(
-          respond(
-            path.includes('/filter-options')
+    const project: Project = {
+      ...summary,
+      approval_steps: [],
+      detail_names: ['志愿服务', '社会实践'],
+      attachment_ids: [],
+    };
+    const detailPath = `/v1/workspaces/${first}/projects/1`;
+    const fetch = vi.fn((path: string) =>
+      Promise.resolve(
+        respond(
+          path === detailPath
+            ? project
+            : path.includes('/filter-options')
               ? { names: [], years: [], education_levels: [], majors: [], grades: [] }
-              : { items: [project], total: 1, page: 1, page_size: 5 },
-          ),
+              : { items: [summary], total: 1, page: 1, page_size: 5 },
         ),
       ),
     );
+    vi.stubGlobal('fetch', fetch);
     render(
       <QueryClientProvider client={client()}>
         <MemoryRouter>
           <ProjectPage
             workspaceID={first}
             workspaceName="虚构空间"
-            actions={['project.list', 'project.delete']}
+            actions={['project.list', 'project.delete', 'project.update']}
             refresh={() => Promise.resolve()}
           />
         </MemoryRouter>
@@ -290,8 +294,11 @@ describe('评奖评优', () => {
     );
     expect(table.queryByRole('columnheader', { name: '归属年份' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '归属年份' })).toBeVisible();
+    expect(table.queryByRole('columnheader', { name: '附件' })).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith(detailPath, expect.anything());
     await userEvent.click(openProject);
-    expect(screen.getByRole('dialog', { name: '虚构项目' })).toBeVisible();
+    expect(await screen.findByRole('dialog', { name: '虚构项目' })).toBeVisible();
+    expect(fetch).toHaveBeenCalledWith(detailPath, expect.anything());
     const tags = screen.getByRole('list', { name: '可选子项名称' });
     expect(tags.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);
     expect(tags).toHaveTextContent('志愿服务社会实践');
@@ -302,6 +309,10 @@ describe('评奖评优', () => {
     expect(screen.getByRole('heading', { name: '项目附件' }).nextElementSibling).toHaveTextContent(
       '-',
     );
+    await userEvent.click(screen.getByRole('button', { name: '关闭抽屉' }));
+    await userEvent.click(table.getByRole('button', { name: '编辑' }));
+    expect(await screen.findByRole('dialog', { name: '编辑项目' })).toBeVisible();
+    expect(fetch.mock.calls.filter(([path]) => path === detailPath)).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: '关闭抽屉' }));
     expect(table.queryByRole('button', { name: '删除' })).not.toBeInTheDocument();
     await userEvent.click(table.getByRole('button', { name: '更多操作 2026 · 虚构项目' }));

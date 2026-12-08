@@ -142,6 +142,7 @@ func serveHealthz(engine *echo.Echo) {
 	// 评奖评优按项目归属年份维护，参与记录及附件全部受工作空间权限保护。
 	projects := workspaces.Group("/:workspace_id/projects")
 	projects.GET("", projectRouters.ListProjects)
+	projects.GET("/:id", projectRouters.ProjectDetail)
 	projects.POST("", projectRouters.CreateProject)
 	projects.POST("/score-preview", projectRouters.PreviewNewProjectScore)
 	projects.POST("/:id/score-preview", projectRouters.PreviewProjectScore)
@@ -192,6 +193,7 @@ func serveHealthz(engine *echo.Echo) {
 	projects.GET("/approval-options", projectRouters.ApprovalOptions)
 	studentService := workspaces.Group("/:workspace_id/student-service")
 	studentService.GET("/projects", projectRouters.StudentProjects)
+	studentService.GET("/projects/:id", projectRouters.StudentProjectPreview)
 	studentNotifications := studentService.Group("/notifications")
 	studentNotifications.GET("", notificationRouters.StudentList)
 	studentNotifications.GET("/unread", notificationRouters.StudentUnread)

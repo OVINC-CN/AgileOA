@@ -9,10 +9,12 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/access/accessConstants"
+	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/access/accessUtils"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/attachment/attachmentModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/audit/auditModels"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/project/projectConstants"
 	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/project/projectModels"
+	"github.com/OVINC-CN/AgileOA/src/api/internal/apps/user/userModels"
 )
 
 const applicationColumns = "a.*, p.name AS project_name, p.year, p.allow_self_apply, " +
@@ -292,53 +294,109 @@ func ApplicationDetail(
 	return result, err
 }
 
-// StudentProjects 仅返回允许自行申报的项目，沿用固定项目字段和分页上限。
-func StudentProjects(ctx context.Context, workspaceID string, query projectModels.Query) (
-	projectModels.ProjectList, error,
-) {
-	result := projectModels.ProjectList{Items: []projectModels.ProjectInfo{},
-		Page: query.Page, PageSize: query.PageSize}
-	err := applicationAccess(ctx, workspaceID, accessConstants.StudentProjectList,
+// StudentProjects 按项目编号倒序分页返回当前学生可选的申报项目。
+func StudentProjects(
+	ctx context.Context, workspaceID string, query projectModels.Query,
+) (projectModels.StudentProjectList, error) {
+	result := projectModels.StudentProjectList{
+		Items: []projectModels.ProjectOption{}, Page: query.Page, PageSize: query.PageSize,
+	}
+	err := accessUtils.StudentWorkspace(
+		ctx,
+		workspaceID,
+		accessConstants.StudentProjectList,
 		event(workspaceID, "project", 0),
-		func(tx *gorm.DB, actor applicationActor, audit *auditModels.Event) error {
+		func(tx *gorm.DB, actor userModels.StudentIdentity, audit *auditModels.Event) error {
 			if err := validQuery(query); err != nil {
 				return err
 			}
-			// 同一项目只允许一张申报，已有申报或获奖记录不再作为新建选项。
-			applications := tx.Model(&projectModels.Application{}).Select("1").
-				Where("workspace_id = ? AND project_id = projects.id AND student_id = ?", workspaceID, actor.StudentID)
-			awards := tx.Model(&projectModels.Participation{}).Select("1").
-				Where("workspace_id = ? AND project_id = projects.id AND student_id = ?", workspaceID, actor.StudentID)
-			scope := projectListScope(tx, workspaceID, query).Where("allow_self_apply = ?", true).
-				Where("self_apply_deadline IS NULL OR self_apply_deadline > ?", time.Now().UTC()).
-				Where("NOT EXISTS (?) AND NOT EXISTS (?)", applications, awards)
-			if err := scope.Session(&gorm.Session{}).Count(&result.Total).Error; err != nil {
+			scope := eligibleProjectScope(tx, workspaceID, actor.StudentID, query, time.Now().UTC())
+			if err := readProjectPage(
+				scope, query, "id DESC", projectOptionColumns, &result.Total, &result.Items,
+			); err != nil {
 				return err
 			}
-			var ids []uint64
-			if err := scope.Order("id DESC").Offset((query.Page-1)*query.PageSize).
-				Limit(query.PageSize).Pluck("id", &ids).Error; err != nil {
-				return err
-			}
-			for _, id := range ids {
-				info, err := projectDetail(tx, workspaceID, id)
-				if err != nil {
-					return err
-				}
-				// 学生不读取项目私有附件编号或其他审批人的账号编号。
-				info.AttachmentIDs = []uint64{}
-				for index := range info.ApprovalSteps {
-					info.ApprovalSteps[index].StudentIDs, info.ApprovalSteps[index].UserIDs = []uint64{}, []uint64{}
-					info.ApprovalSteps[index].ReviewerOptions = []projectModels.NameOption{}
-				}
-				result.Items = append(result.Items, info)
-				audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(id, 10))
+			for _, item := range result.Items {
+				audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(item.ID, 10))
 			}
 			audit.Conditions["keyword"] = query.Keyword
 			audit.ReturnedCount = int64(len(result.Items))
 			return nil
-		})
+		},
+	)
 	return result, err
+}
+
+// PreviewStudentProject 读取选中项目的申报配置，并再次复核学生的新建资格。
+func PreviewStudentProject(
+	ctx context.Context, workspaceID string, id uint64,
+) (projectModels.StudentProjectPreview, error) {
+	var result projectModels.StudentProjectPreview
+	err := accessUtils.StudentWorkspace(
+		ctx,
+		workspaceID,
+		accessConstants.StudentProjectList,
+		event(workspaceID, "project", id),
+		func(tx *gorm.DB, actor userModels.StudentIdentity, audit *auditModels.Event) error {
+			scope := eligibleProjectScope(
+				tx, workspaceID, actor.StudentID, projectModels.Query{}, time.Now().UTC(),
+			)
+			var record projectModels.Project
+			if err := scope.Select("id, description, self_apply_deadline, score_calculation").
+				Where("id = ?", id).Take(&record).Error; err != nil {
+				return lookupError(err)
+			}
+			names, err := detailOptionNames(tx, workspaceID, id)
+			if err != nil {
+				return err
+			}
+			calculation, err := decodeScoreCalculation(record.ScoreCalculation)
+			if err != nil {
+				return err
+			}
+
+			// 审批预览仅查询表单展示所需的字段。
+			var rows []projectModels.ApprovalStep
+			if err := tx.Select("position, kind, sign_mode, allow_edit, reviewer_label").
+				Where("workspace_id = ? AND project_id = ?", workspaceID, id).
+				Order("position ASC, target_order ASC").Find(&rows).Error; err != nil {
+				return err
+			}
+			steps := make([]projectModels.ProjectApprovalPreview, 0, len(rows))
+			for _, step := range groupApprovalSteps(rows) {
+				steps = append(steps, projectModels.ProjectApprovalPreview{
+					Kind:          step.Kind,
+					ReviewerLabel: step.ReviewerLabel,
+					SignMode:      step.SignMode,
+					AllowEdit:     *step.AllowEdit,
+				})
+			}
+			result = projectModels.StudentProjectPreview{
+				ID:                      record.ID,
+				Description:             record.Description,
+				SelfApplyDeadline:       record.SelfApplyDeadline,
+				DetailNames:             names,
+				ScoreCalculationEnabled: calculation != nil && calculation.Enabled,
+				ApprovalSteps:           steps,
+			}
+			audit.ReturnedIDs, audit.ReturnedCount = []string{strconv.FormatUint(id, 10)}, 1
+			return nil
+		},
+	)
+	return result, err
+}
+
+func eligibleProjectScope(
+	tx *gorm.DB, workspaceID string, studentID uint64, query projectModels.Query, now time.Time,
+) *gorm.DB {
+	// 同一项目只允许一张申报，已有申报或获奖记录不再作为新建选项。
+	applications := tx.Model(&projectModels.Application{}).Select("1").
+		Where("workspace_id = ? AND project_id = projects.id AND student_id = ?", workspaceID, studentID)
+	awards := tx.Model(&projectModels.Participation{}).Select("1").
+		Where("workspace_id = ? AND project_id = projects.id AND student_id = ?", workspaceID, studentID)
+	return projectListScope(tx, workspaceID, query).Where("allow_self_apply = ?", true).
+		Where("self_apply_deadline IS NULL OR self_apply_deadline > ?", now).
+		Where("NOT EXISTS (?) AND NOT EXISTS (?)", applications, awards)
 }
 
 // ApplicationProjectOptions 与奖项管理、获奖学生复用同一项目名称和归属年份枚举。

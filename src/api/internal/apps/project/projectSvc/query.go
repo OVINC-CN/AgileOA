@@ -17,6 +17,10 @@ import (
 	"github.com/OVINC-CN/AgileOA/src/api/internal/config"
 )
 
+const projectOptionColumns = "id, name, year"
+const projectSummaryColumns = projectOptionColumns + ", description, allow_self_apply, " +
+	"self_apply_deadline, revision, created_at, updated_at"
+
 // ListProjects 查询当前空间项目，按名称、年份升序及编号倒序排列。
 func ListProjects(
 	ctx context.Context,
@@ -24,7 +28,7 @@ func ListProjects(
 	query projectModels.Query,
 ) (projectModels.ProjectList, error) {
 	result := projectModels.ProjectList{
-		Items:    []projectModels.ProjectInfo{},
+		Items:    []projectModels.ProjectSummary{},
 		Page:     query.Page,
 		PageSize: query.PageSize,
 	}
@@ -40,31 +44,62 @@ func ListProjects(
 			if query.DetailKeyword != "" {
 				return invalid("子项搜索仅支持获奖学生列表")
 			}
-			scope := projectListScope(tx, workspaceID, query)
-			if err := scope.Session(&gorm.Session{}).Count(&result.Total).Error; err != nil {
+			// 分页直接读取项目摘要，详情按项目编号单独读取。
+			if err := readProjectPage(
+				projectListScope(tx, workspaceID, query),
+				query,
+				projectConstants.ProjectOrder,
+				projectSummaryColumns,
+				&result.Total,
+				&result.Items,
+			); err != nil {
 				return err
 			}
-			var ids []uint64
-			if err := scope.Order(projectConstants.ProjectOrder).
-				Offset((query.Page-1)*query.PageSize).
-				Limit(query.PageSize).
-				Pluck("id", &ids).
-				Error; err != nil {
-				return err
-			}
-			for _, id := range ids {
-				info, err := projectDetail(tx, workspaceID, id)
-				if err != nil {
-					return err
-				}
-				result.Items = append(result.Items, info)
-				audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(id, 10))
+			for _, item := range result.Items {
+				audit.ReturnedIDs = append(audit.ReturnedIDs, strconv.FormatUint(item.ID, 10))
 			}
 			audit.ReturnedCount = int64(len(result.Items))
 			return nil
 		},
 	)
 	return result, err
+}
+
+// ProjectDetail 按编号查询当前空间的完整项目配置。
+func ProjectDetail(
+	ctx context.Context,
+	workspaceID string,
+	id uint64,
+) (projectModels.ProjectInfo, error) {
+	var result projectModels.ProjectInfo
+	err := accessUtils.Workspace(
+		ctx,
+		workspaceID,
+		accessConstants.ProjectList,
+		event(workspaceID, "project", id),
+		func(tx *gorm.DB, _ accessModels.Principal, audit *auditModels.Event) error {
+			var err error
+			result, err = projectDetail(tx, workspaceID, id)
+			if err != nil {
+				return err
+			}
+			audit.ReturnedIDs, audit.ReturnedCount = []string{strconv.FormatUint(id, 10)}, 1
+			return nil
+		},
+	)
+	return result, err
+}
+
+func readProjectPage(
+	scope *gorm.DB, query projectModels.Query, order, columns string, total *int64, items any,
+) error {
+	if err := scope.Session(&gorm.Session{}).Count(total).Error; err != nil {
+		return err
+	}
+	return scope.Select(columns).Order(order).
+		Offset((query.Page - 1) * query.PageSize).
+		Limit(query.PageSize).
+		Find(items).Error
 }
 
 // ListParticipations 支持项目和学生筛选，按项目、年份、排名升序及编号倒序分页。

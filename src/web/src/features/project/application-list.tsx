@@ -41,6 +41,7 @@ import { saveSpreadsheetFile } from '@/lib/spreadsheet';
 
 export function ApplicationList({
   workspaceID,
+  studentID = 0,
   scope,
   breadcrumb,
   panelID,
@@ -50,6 +51,7 @@ export function ApplicationList({
   canDelete = false,
 }: {
   workspaceID: string;
+  studentID?: number;
   scope: ApplicationScope;
   breadcrumb: ReactNode;
   panelID: string;
@@ -361,6 +363,7 @@ export function ApplicationList({
       ) : creating ? (
         <ApplicationDrawer
           workspaceID={workspaceID}
+          studentID={studentID}
           scope={scope}
           record={null}
           onClose={closeDetail}

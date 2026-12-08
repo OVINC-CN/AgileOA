@@ -417,19 +417,11 @@ func TestProjectTenantScoresAndAttachments(t *testing.T) {
 		409,
 	)
 	// 配置修改失败时项目版本及原始配置必须一并回滚。
-	unchanged := decode[projectModels.ProjectList](t, request(
-		t,
-		server,
-		"GET",
-		base+"/projects?project_name="+url.QueryEscape(
-			project.Name,
-		)+"&year=2025",
-		nil,
-		cookie,
-		200,
+	unchanged := decode[projectModels.ProjectInfo](t, request(
+		t, server, "GET", base+"/projects/"+strconvID(project.ID), nil, cookie, 200,
 	))
-	if len(unchanged.Items) != 1 || unchanged.Items[0].Revision != project.Revision ||
-		!slices.Equal(unchanged.Items[0].DetailNames, project.DetailNames) {
+	if unchanged.Revision != project.Revision ||
+		!slices.Equal(unchanged.DetailNames, project.DetailNames) {
 		t.Fatal("移除已引用子项没有回滚配置及版本")
 	}
 	if err := connection.Create(
@@ -626,24 +618,14 @@ func TestProjectTenantScoresAndAttachments(t *testing.T) {
 	if file.Category != "project" || file.State != "ready" || !objects.contains(first.ID) {
 		t.Fatal("文件没有使用工作空间及项目原始文件名路径上传到私有存储")
 	}
-	projectList := decode[projectModels.ProjectList](t, request(
-		t,
-		server,
-		"GET",
-		base+"/projects?project_name="+url.QueryEscape(
-			project.Name,
-		)+"&year="+strconv.Itoa(
-			project.Year,
-		),
-		nil,
-		cookie,
-		200,
+	project = decode[projectModels.ProjectInfo](t, request(
+		t, server, "GET", base+"/projects/"+strconvID(project.ID), nil, cookie, 200,
 	))
-	if len(projectList.Items) != 1 || len(projectList.Items[0].AttachmentIDs) != 1 ||
-		projectList.Items[0].AttachmentIDs[0] != file.ID {
-		t.Fatal("上传后项目未直接返回所属附件")
+	if len(project.AttachmentIDs) != 1 || project.AttachmentIDs[0] != file.ID {
+		t.Fatal("上传后项目详情没有返回所属附件")
 	}
-	project = projectList.Items[0]
+	request(t, server, "GET", otherBase+"/projects/"+strconvID(project.ID), nil, cookie, 404)
+	request(t, server, "GET", base+"/projects/"+strconvID(project.ID), nil, admin, 403)
 	checkProjectExports(t, server, base, cookie, project, projectModels.ParticipationInput{
 		ParticipationFields: projectModels.ParticipationFields{
 			ProjectID: nextYear.ID, StudentID: student2.ID, Score: score(0),
@@ -1252,9 +1234,13 @@ func checkProjectImport(t *testing.T, server *echo.Echo, base string, cookie *ht
 	)
 	projects := decode[projectModels.ProjectList](t, request(t, server, "GET",
 		base+"/projects?project_name="+url.QueryEscape("虚构导入项目"), nil, cookie, 200))
-	if len(projects.Items) != 1 || projects.Items[0].AllowSelfApply ||
-		projects.Items[0].SelfApplyDeadline != nil || len(projects.Items[0].ApprovalSteps) != 0 ||
-		projects.Items[0].ScoreCalculation != nil {
+	if len(projects.Items) != 1 {
+		t.Fatal("未查询到导入的奖项")
+	}
+	importedProject := decode[projectModels.ProjectInfo](t, request(t, server, "GET",
+		base+"/projects/"+strconvID(projects.Items[0].ID), nil, cookie, 200))
+	if importedProject.AllowSelfApply || importedProject.SelfApplyDeadline != nil ||
+		len(importedProject.ApprovalSteps) != 0 || importedProject.ScoreCalculation != nil {
 		t.Fatal("基础奖项导入不应包含审批设置或分数计算配置")
 	}
 	// 导入评分不得创建项目中未配置的名称，失败后仍可导入同一学生。

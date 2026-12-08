@@ -5376,6 +5376,25 @@ definitions:
         example: 2026
         type: integer
     type: object
+  projectModels.ProjectApprovalPreview:
+    properties:
+      allow_edit:
+        description: AllowEdit 表示本级审批人是否可编辑内容。
+        example: true
+        type: boolean
+      kind:
+        description: Kind 是审批人类型。
+        example: class_position
+        type: string
+      reviewer_label:
+        description: ReviewerLabel 是审批人显示名称。
+        example: 班长
+        type: string
+      sign_mode:
+        description: SignMode 是签署方式。
+        example: any
+        type: string
+    type: object
   projectModels.ProjectInfo:
     properties:
       allow_self_apply:
@@ -5446,7 +5465,7 @@ definitions:
       items:
         description: Items 按项目名称、归属年份升序及编号倒序排列。
         items:
-          $ref: '#/definitions/projectModels.ProjectInfo'
+          $ref: '#/definitions/projectModels.ProjectSummary'
         type: array
       page:
         description: Page 是当前页码。
@@ -5476,6 +5495,21 @@ definitions:
         description: Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。
         example: 4bf92f3577b34da6a3ce929d0e0e4736
         type: string
+    type: object
+  projectModels.ProjectOption:
+    properties:
+      id:
+        description: ID 是项目编号。
+        example: 1
+        type: integer
+      name:
+        description: Name 是项目名称。
+        example: 优秀学生
+        type: string
+      year:
+        description: Year 是项目归属年份。
+        example: 2026
+        type: integer
     type: object
   projectModels.ProjectRequest:
     properties:
@@ -5537,6 +5571,46 @@ definitions:
         description: Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。
         example: 4bf92f3577b34da6a3ce929d0e0e4736
         type: string
+    type: object
+  projectModels.ProjectSummary:
+    properties:
+      allow_self_apply:
+        description: AllowSelfApply 表示是否允许学生新建申报。
+        example: false
+        type: boolean
+      created_at:
+        description: CreatedAt 是创建时间。
+        example: "2026-01-01T00:00:00Z"
+        type: string
+      description:
+        description: Description 是项目说明。
+        example: 年度评选项目
+        type: string
+      id:
+        description: ID 是项目编号。
+        example: 1
+        type: integer
+      name:
+        description: Name 是项目名称。
+        example: 优秀学生
+        type: string
+      revision:
+        description: Revision 是并发修改版本。
+        example: 1
+        type: integer
+      self_apply_deadline:
+        description: SelfApplyDeadline 是自行申报截止时间。
+        example: "2026-12-31T15:59:00Z"
+        type: string
+        x-nullable: true
+      updated_at:
+        description: UpdatedAt 是更新时间。
+        example: "2026-01-01T00:00:00Z"
+        type: string
+      year:
+        description: Year 是项目归属年份。
+        example: 2026
+        type: integer
     type: object
   projectModels.ScoreCalculation:
     properties:
@@ -5731,6 +5805,91 @@ definitions:
         items:
           $ref: '#/definitions/projectModels.Statistic'
         type: array
+        x-nullable: true
+      error_msg:
+        description: ErrorMsg 是简体中文错误说明；请求成功时为空字符串。
+        example: ""
+        type: string
+      trace:
+        description: Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。
+        example: 4bf92f3577b34da6a3ce929d0e0e4736
+        type: string
+    type: object
+  projectModels.StudentProjectList:
+    properties:
+      items:
+        description: Items 是当前学生可新建申报的项目，按编号倒序排列。
+        items:
+          $ref: '#/definitions/projectModels.ProjectOption'
+        type: array
+      page:
+        description: Page 是当前页码。
+        example: 1
+        type: integer
+      page_size:
+        description: PageSize 是每页条数。
+        example: 10
+        type: integer
+      total:
+        description: Total 是符合条件的项目总数。
+        example: 1
+        type: integer
+    type: object
+  projectModels.StudentProjectListResponse:
+    properties:
+      data:
+        allOf:
+        - $ref: '#/definitions/projectModels.StudentProjectList'
+        description: Data 是接口业务数据，结构由具体接口定义。
+        x-nullable: true
+      error_msg:
+        description: ErrorMsg 是简体中文错误说明；请求成功时为空字符串。
+        example: ""
+        type: string
+      trace:
+        description: Trace 是当前请求的 OpenTelemetry Trace ID，关闭上报时仍然存在。
+        example: 4bf92f3577b34da6a3ce929d0e0e4736
+        type: string
+    type: object
+  projectModels.StudentProjectPreview:
+    properties:
+      approval_steps:
+        description: ApprovalSteps 是按顺序执行的审批节点预览。
+        items:
+          $ref: '#/definitions/projectModels.ProjectApprovalPreview'
+        type: array
+      description:
+        description: Description 是项目说明。
+        example: 年度评选项目
+        type: string
+      detail_names:
+        description: DetailNames 是当前项目配置的可选子项名称。
+        example:
+        - 志愿服务
+        - 社会实践
+        items:
+          type: string
+        type: array
+      id:
+        description: ID 是项目编号。
+        example: 1
+        type: integer
+      score_calculation_enabled:
+        description: ScoreCalculationEnabled 表示总分与排名从项目配置计算。
+        example: true
+        type: boolean
+      self_apply_deadline:
+        description: SelfApplyDeadline 是自行申报截止时间。
+        example: "2026-12-31T15:59:00Z"
+        type: string
+        x-nullable: true
+    type: object
+  projectModels.StudentProjectPreviewResponse:
+    properties:
+      data:
+        allOf:
+        - $ref: '#/definitions/projectModels.StudentProjectPreview'
+        description: Data 是接口业务数据，结构由具体接口定义。
         x-nullable: true
       error_msg:
         description: ErrorMsg 是简体中文错误说明；请求成功时为空字符串。
@@ -14995,7 +15154,7 @@ paths:
     get:
       description: |-
         项目按归属年份维护；学生申报可配置条件和纯公式计算总分，获奖记录仍独立录入；操作在工作空间锁内重新授权，审计提交后返回。
-        按项目名称正序、归属年份正序、ID 逆序排列。
+        仅返回项目摘要，按项目名称正序、归属年份正序、ID 逆序排列。
       parameters:
       - description: 工作空间编号
         in: path
@@ -15118,6 +15277,49 @@ paths:
           schema:
             $ref: '#/definitions/accessModels.EmptyResponse'
       summary: 删除评优项目
+      tags:
+      - 评奖评优
+    get:
+      description: 使用查看评优项目权限，返回可选子项、审批、分数计算及已完成的附件编号。
+      parameters:
+      - description: 工作空间编号
+        in: path
+        name: workspace_id
+        required: true
+        type: string
+      - description: 项目编号
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 审计提交后返回
+          schema:
+            $ref: '#/definitions/projectModels.ProjectResponse'
+        "400":
+          description: 项目编号无效
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "401":
+          description: 请先登录
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "403":
+          description: 没有操作权限
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "404":
+          description: 项目不存在或不可访问
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "503":
+          description: 服务暂时不可用
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+      summary: 查看评优项目详情
       tags:
       - 评奖评优
     put:
@@ -17349,7 +17551,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/projectModels.ProjectListResponse'
+            $ref: '#/definitions/projectModels.StudentProjectListResponse'
         "400":
           description: 筛选或分页参数无效
           schema:
@@ -17357,6 +17559,50 @@ paths:
       summary: 查询可自行申报的奖项
       tags:
       - 学生服务
+  /v1/workspaces/{workspace_id}/student-service/projects/{id}:
+    get:
+      description: 仅允许绑定空间的在籍学生访问本人仍可新建申报的项目。
+      parameters:
+      - description: 工作空间编号
+        in: path
+        name: workspace_id
+        required: true
+        type: string
+      - description: 项目编号
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 审计提交后返回
+          schema:
+            $ref: '#/definitions/projectModels.StudentProjectPreviewResponse'
+        "400":
+          description: 项目编号无效
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "401":
+          description: 请先登录
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "403":
+          description: 没有操作权限
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "404":
+          description: 项目不存在或不可申报
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+        "503":
+          description: 服务暂时不可用
+          schema:
+            $ref: '#/definitions/accessModels.EmptyResponse'
+      summary: 查看可申报项目配置
+      tags:
+      - 评奖评优申报
   /v1/workspaces/{workspace_id}/students:
     get:
       description: 按学生编号倒序分页，返回固定基础字段和短时头像链接，不包含敏感信息；按敏感字段筛选时需要处理敏感信息权限。
