@@ -141,6 +141,7 @@ API 侧先在业务事务中保存任务所需状态和操作审计，由 app �
 [mcp_catalog.go](src/api/internal/httpd/mcp_catalog.go) 校验登记并生成模型，
 [mcp_arguments.go](src/api/internal/httpd/mcp_arguments.go) 转换参数，
 [mcp_dispatch.go](src/api/internal/httpd/mcp_dispatch.go) 复用原 HTTP 处理链路。
+工具输出模型在顶层声明 `type: "object"`，并引用 Swagger 响应模型。
 客户端连接方式见 [API 与探针](README.md#api-与探针)。
 
 调试时先执行 `initialize` 和 `tools/list`。`get_workspaces` 无需参数，与顶部工作空间切换共用

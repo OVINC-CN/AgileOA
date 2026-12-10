@@ -57,8 +57,12 @@ func TestMCPCatalogOnlyExposesRegisteredJSONQueries(t *testing.T) {
 		}
 		paths[tool.Path] = true
 		input := tool.Tool.InputSchema.(map[string]any)
-		if input["additionalProperties"] != false || tool.Tool.OutputSchema == nil {
-			t.Fatalf("工具缺少固定输入或响应模型：%s", tool.Tool.Name)
+		if input["additionalProperties"] != false {
+			t.Fatalf("工具缺少固定输入模型：%s", tool.Tool.Name)
+		}
+		output, ok := tool.Tool.OutputSchema.(map[string]any)
+		if !ok || output["type"] != "object" {
+			t.Fatalf("工具输出模型未在顶层声明对象类型：%s", tool.Tool.Name)
 		}
 		if tool.Path == "/v1/workspaces" && len(tool.Parameters) != 0 {
 			t.Fatal("工作空间发现工具不应接收查询参数")
@@ -69,13 +73,13 @@ func TestMCPCatalogOnlyExposesRegisteredJSONQueries(t *testing.T) {
 		}
 		if tool.Path == mcpWorkspaceQueryPrefix+"/projects" ||
 			tool.Path == mcpWorkspaceQueryPrefix+"/projects/{id}" {
-			output, err := json.Marshal(tool.Tool.OutputSchema)
+			encoded, err := json.Marshal(output)
 			if err != nil {
 				t.Fatal(err)
 			}
 			detail := strings.HasSuffix(tool.Path, "/{id}")
 			for _, field := range []string{"detail_names", "approval_steps", "attachment_ids"} {
-				if strings.Contains(string(output), `"`+field+`"`) != detail {
+				if strings.Contains(string(encoded), `"`+field+`"`) != detail {
 					t.Fatalf("项目列表与详情字段不匹配：%s %s", tool.Tool.Name, field)
 				}
 			}
