@@ -215,6 +215,7 @@ func mcpOutputSchema(
 		return nil, err
 	}
 	result := value.(map[string]any)
+	result["type"] = "object"
 	result["$defs"] = resolved
 	return result, nil
 }
